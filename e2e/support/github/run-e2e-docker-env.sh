@@ -25,6 +25,7 @@ jq -n \
   --arg app_file "/app/$packed_app_name.tgz" \
   '{
     "@openmrs/esm-primary-navigation-app": "next",
+    "@openmrs/esm-home-app": "next",
     "@openmrs/esm-patient-banner-app": "next"
   } + {
     ($app_name): $app_file

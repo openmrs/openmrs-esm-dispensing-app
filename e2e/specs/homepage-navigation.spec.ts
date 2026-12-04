@@ -1,0 +1,23 @@
+import { expect } from '@playwright/test';
+import { test } from '../core';
+
+test('Open Dispensing from the home page left nav', async ({ page }) => {
+  const dispensingLink = page.getByRole('link', { name: 'Dispensing', exact: true });
+
+  await test.step('When I go to the home page', async () => {
+    await page.goto('/openmrs/spa/home');
+  });
+
+  await test.step('Then I should see a Dispensing link in the left nav', async () => {
+    await expect(dispensingLink).toBeVisible();
+  });
+
+  await test.step('When I click the Dispensing link', async () => {
+    await dispensingLink.click();
+  });
+
+  await test.step('Then I should be on the dispensing dashboard', async () => {
+    await expect(page).toHaveURL(`${process.env.E2E_BASE_URL}/spa/home/dispensing`);
+    await expect(page.getByRole('tab', { name: 'Active prescriptions' })).toBeVisible();
+  });
+});
