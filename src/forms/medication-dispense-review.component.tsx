@@ -353,12 +353,16 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
         <div className={styles.dispenseDetailsContainer}>
           <NumberInput
             allowEmpty={true}
-            invalid={medicationDispense.quantity.value === undefined}
+            invalid={medicationDispense.quantity.value == null}
             value={medicationDispense.quantity.value ?? ''}
             disabled={!userCanModify}
             hideSteppers={true}
             id="quantity"
-            invalidText={t('numberIsNotValid', 'Number is not valid')}
+            invalidText={
+              medicationDispense.quantity.value == null
+                ? t('required', 'Required')
+                : t('numberIsNotValid', 'Number is not valid')
+            }
             label={
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>{t('quantity', 'Quantity')}</div>
             }
@@ -468,7 +472,11 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                 disabled={!userCanModify || !allowEditing}
                 hideSteppers={true}
                 id="dosingQuantity"
-                invalidText={t('numberIsNotValid', 'Number is not valid')}
+                invalidText={
+                  medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value == null
+                    ? t('required', 'Required')
+                    : t('numberIsNotValid', 'Number is not valid')
+                }
                 min={0}
                 label={t('dose', 'Dose')}
                 value={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value ?? ''}

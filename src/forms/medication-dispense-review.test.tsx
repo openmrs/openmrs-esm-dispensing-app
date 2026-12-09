@@ -58,11 +58,13 @@ beforeEach(() => {
   });
   mockUseProviders.mockReturnValue([]);
   mockUseSession.mockReturnValue({
+    user: { uuid: 'user-uuid-123' },
     currentProvider: {
       uuid: 'user-uuid-123',
       identifier: 'user-identifier-123',
     },
   } as any);
+  mockUserHasAccess.mockReturnValue(true);
 });
 
 const medicationDispense: MedicationDispense = {
@@ -202,21 +204,16 @@ describe('Medication Dispense Review Component tests', () => {
   });
   test('clearing the quantity and typing a new one does not keep a leading zero', async () => {
     const user = userEvent.setup();
-    mockUseSession.mockReturnValue({
-      user: { uuid: 'user-uuid-123' },
-      currentProvider: { uuid: 'user-uuid-123', identifier: 'user-identifier-123' },
-    } as any);
-    mockUserHasAccess.mockReturnValue(true);
     render(<StatefulReview />);
 
     const quantityInput = screen.getByRole('spinbutton', { name: /quantity/i });
     await user.clear(quantityInput);
     expect(quantityInput).toHaveValue(null);
-    expect(screen.getByText('Number is not valid')).toBeInTheDocument();
+    expect(screen.getByText('Required')).toBeInTheDocument();
 
     await user.type(quantityInput, '90');
     expect(quantityInput).toHaveValue(90);
-    expect(screen.queryByText('Number is not valid')).not.toBeInTheDocument();
+    expect(screen.queryByText('Required')).not.toBeInTheDocument();
   });
   test('clearing the dose and typing a new one does not keep a leading zero', async () => {
     const user = userEvent.setup();
@@ -224,21 +221,16 @@ describe('Medication Dispense Review Component tests', () => {
       dispenseBehavior: { allowModifyingPrescription: true, restrictTotalQuantityDispensed: false },
       valueSets: { substitutionType: { uuid: '123' }, substitutionReason: { uuid: 'abc' } },
     });
-    mockUseSession.mockReturnValue({
-      user: { uuid: 'user-uuid-123' },
-      currentProvider: { uuid: 'user-uuid-123', identifier: 'user-identifier-123' },
-    } as any);
-    mockUserHasAccess.mockReturnValue(true);
     render(<StatefulReview />);
 
     const doseInput = screen.getByRole('spinbutton', { name: /dose/i });
     await user.clear(doseInput);
     expect(doseInput).toHaveValue(null);
-    expect(screen.getByText('Number is not valid')).toBeInTheDocument();
+    expect(screen.getByText('Required')).toBeInTheDocument();
 
     await user.type(doseInput, '2');
     expect(doseInput).toHaveValue(2);
-    expect(screen.queryByText('Number is not valid')).not.toBeInTheDocument();
+    expect(screen.queryByText('Required')).not.toBeInTheDocument();
   });
   test('changing the formulation leaves quantity and dose empty, not 0', async () => {
     const user = userEvent.setup();
@@ -246,11 +238,6 @@ describe('Medication Dispense Review Component tests', () => {
       dispenseBehavior: { allowModifyingPrescription: true, restrictTotalQuantityDispensed: false },
       valueSets: { substitutionType: { uuid: '123' }, substitutionReason: { uuid: 'abc' } },
     });
-    mockUseSession.mockReturnValue({
-      user: { uuid: 'user-uuid-123' },
-      currentProvider: { uuid: 'user-uuid-123', identifier: 'user-identifier-123' },
-    } as any);
-    mockUserHasAccess.mockReturnValue(true);
     mockUseMedicationFormulations.mockReturnValue({
       medicationFormulations: [
         formulation('78f96684-dfbe-11e9-8a34-2a2ae2dbcce4', 'Lamivudine 10mg/mL'),
