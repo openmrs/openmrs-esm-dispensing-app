@@ -28,6 +28,10 @@ interface MedicationDispenseReviewProps {
   quantityDispensed: number;
 }
 
+// An empty field must stay empty: storing 0 would make the controlled input show "0" and prefix what is typed next
+const parseNumberInputValue = (value: number | string): number | undefined =>
+  value === '' || value == null ? undefined : parseFloat(value.toString());
+
 const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
   medicationDispense,
   updateMedicationDispense,
@@ -236,7 +240,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                       },
                       quantity: {
                         ...medicationDispense.quantity,
-                        value: 0,
+                        value: undefined,
                       },
                       ...(isFreeTextDosage
                         ? {}
@@ -249,7 +253,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                                     ...medicationDispense.dosageInstruction[0].doseAndRate[0],
                                     doseQuantity: {
                                       ...medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity,
-                                      value: 0,
+                                      value: undefined,
                                     },
                                   },
                                 ],
@@ -349,7 +353,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
         <div className={styles.dispenseDetailsContainer}>
           <NumberInput
             allowEmpty={true}
-            value={medicationDispense.quantity.value}
+            value={medicationDispense.quantity.value ?? ''}
             disabled={!userCanModify}
             hideSteppers={true}
             id="quantity"
@@ -363,7 +367,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
               updateMedicationDispense({
                 quantity: {
                   ...medicationDispense.quantity,
-                  value: state.value ? parseFloat(state.value.toString()) : 0,
+                  value: parseNumberInputValue(state.value),
                 },
               });
             }}
@@ -458,14 +462,14 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
           <>
             <div className={styles.dispenseDetailsContainer}>
               <NumberInput
-                allowEmpty={false}
+                allowEmpty={true}
                 disabled={!userCanModify || !allowEditing}
                 hideSteppers={true}
                 id="dosingQuantity"
                 invalidText={t('numberIsNotValid', 'Number is not valid')}
                 min={0}
                 label={t('dose', 'Dose')}
-                value={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value}
+                value={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value ?? ''}
                 onChange={(event, state) => {
                   updateMedicationDispense({
                     dosageInstruction: [
@@ -476,7 +480,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                             ...medicationDispense.dosageInstruction[0].doseAndRate[0],
                             doseQuantity: {
                               ...medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity,
-                              value: state.value ? parseFloat(state.value.toString()) : 0,
+                              value: parseNumberInputValue(state.value),
                             },
                           },
                         ],
