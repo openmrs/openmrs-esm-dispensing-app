@@ -20,6 +20,7 @@ import {
   computeNewFulfillerStatusAfterDelete,
   computeNewFulfillerStatusAfterDispenseEvent,
   computePrescriptionStatus,
+  computeFulfillerStatus,
   computeQuantityRemaining,
   computeTotalQuantityDispensed,
   computeTotalQuantityOrdered,
@@ -28,6 +29,8 @@ import {
   getConceptCoding,
   getConceptCodingDisplay,
   getConceptCodingUuid,
+  getDispensesCountedTowardQuantity,
+  getDispensesNotCountedTowardQuantity,
   getDosageInstruction,
   getMedicationDisplay,
   getMedicationReferenceOrCodeableConcept,
@@ -40,6 +43,7 @@ import {
   getQuantity,
   getQuantityUnitsMatch,
   getRefillsAllowed,
+  isDispenseCountedTowardQuantity,
   isMostRecentMedicationDispense,
 } from './utils';
 
@@ -2943,6 +2947,142 @@ describe('Util Tests', () => {
         ],
       } as DosageInstruction;
       expect(calculateIsFreeTextDosage(dosageInstruction)).toBe(true);
+    });
+  });
+
+  describe('test counting dispenses toward quantity when the formulation or unit may differ from the order', () => {
+    const tabletUnit = { unit: 'Tablet', code: 'tablet-uuid' };
+    const bottleUnit = { unit: 'Bottle', code: 'bottle-uuid' };
+    const paracetamolConcept = { coding: [{ code: 'paracetamol-concept-uuid', display: 'Paracetamol' }], text: '' };
+
+    const buildRequest = (overrides: Partial<MedicationRequest> = {}): MedicationRequest => ({
+      id: 'request-uuid',
+      dispenseRequest: {
+        numberOfRepeatsAllowed: 0,
+        quantity: { value: 20, ...tabletUnit },
+        validityPeriod: { start: '' },
+      },
+      dosageInstruction: undefined,
+      encounter: { reference: '', type: '' },
+      intent: '',
+      medicationReference: { display: 'Paracetamol 500mg', reference: 'Medication/paracetamol-500', type: '' },
+      meta: { lastUpdated: '' },
+      priority: '',
+      requester: { display: '', identifier: { value: '' }, reference: '', type: '' },
+      resourceType: 'MedicationRequest',
+      status: MedicationRequestStatus.active,
+      subject: { display: '', reference: '', type: '' },
+      extension: [],
+      ...overrides,
+    });
+
+    const buildDispense = (overrides: Partial<MedicationDispense> = {}): MedicationDispense => ({
+      dosageInstruction: undefined,
+      id: 'dispense-uuid',
+      authorizingPrescription: [{ reference: 'MedicationRequest/request-uuid', type: 'MedicationRequest' }],
+      location: { display: '', reference: '', type: '' },
+      medicationReference: { display: 'Paracetamol 500mg', reference: 'Medication/paracetamol-500', type: '' },
+      meta: { lastUpdated: '' },
+      quantity: { value: 5, ...tabletUnit },
+      performer: undefined,
+      resourceType: 'MedicationDispense',
+      status: MedicationDispenseStatus.completed,
+      subject: { display: '', reference: '', type: '' },
+      substitution: { reason: [], type: undefined, wasSubstituted: false },
+      type: undefined,
+      whenHandedOver: '',
+      whenPrepared: '',
+      ...overrides,
+    });
+
+    const sameDrug = buildDispense({ id: 'same-drug', quantity: { value: 5, ...tabletUnit } });
+    const otherStrength = buildDispense({
+      id: 'other-strength',
+      medicationReference: { display: 'Paracetamol 250mg', reference: 'Medication/paracetamol-250', type: '' },
+      quantity: { value: 40, ...tabletUnit },
+    });
+    const otherUnit = buildDispense({ id: 'other-unit', quantity: { value: 1, ...bottleUnit } });
+
+    describe('isDispenseCountedTowardQuantity', () => {
+      test('counts a dispense of the ordered drug in the ordered unit', () => {
+        expect(isDispenseCountedTowardQuantity(buildRequest(), sameDrug)).toBe(true);
+      });
+      test('does not count a dispense of a different formulation', () => {
+        expect(isDispenseCountedTowardQuantity(buildRequest(), otherStrength)).toBe(false);
+      });
+      test('does not count a dispense of the ordered drug in a different unit', () => {
+        expect(isDispenseCountedTowardQuantity(buildRequest(), otherUnit)).toBe(false);
+      });
+      test('counts a dispense with no quantity unit, as unit checks have always ignored missing units', () => {
+        expect(isDispenseCountedTowardQuantity(buildRequest(), buildDispense({ quantity: undefined }))).toBe(true);
+      });
+
+      describe('for an order that names only the medicine (no specific drug)', () => {
+        const bareRequest = buildRequest({
+          medicationReference: undefined,
+          medicationCodeableConcept: paracetamolConcept,
+        });
+
+        test('counts a dispense that also names only the same medicine', () => {
+          const bareDispense = buildDispense({
+            medicationReference: undefined,
+            medicationCodeableConcept: paracetamolConcept,
+          });
+          expect(isDispenseCountedTowardQuantity(bareRequest, bareDispense)).toBe(true);
+        });
+        test('does not count a dispense where the pharmacist picked a specific formulation', () => {
+          expect(isDispenseCountedTowardQuantity(bareRequest, sameDrug)).toBe(false);
+        });
+        test('does not count a dispense of a different medicine', () => {
+          const otherMedicine = buildDispense({
+            medicationReference: undefined,
+            medicationCodeableConcept: { coding: [{ code: 'ibuprofen-concept-uuid', display: 'Ibuprofen' }], text: '' },
+          });
+          expect(isDispenseCountedTowardQuantity(bareRequest, otherMedicine)).toBe(false);
+        });
+      });
+    });
+
+    describe('getDispensesCountedTowardQuantity / getDispensesNotCountedTowardQuantity', () => {
+      const bundle: MedicationRequestBundle = {
+        request: buildRequest(),
+        dispenses: [sameDrug, otherStrength, otherUnit],
+      };
+
+      test('splits the dispenses into counted and not counted', () => {
+        expect(getDispensesCountedTowardQuantity(bundle)).toEqual([sameDrug]);
+        expect(getDispensesNotCountedTowardQuantity(bundle)).toEqual([otherStrength, otherUnit]);
+      });
+      test('ignores paused and closed events when listing dispenses not counted', () => {
+        const pausedOtherStrength = { ...otherStrength, status: MedicationDispenseStatus.on_hold };
+        expect(
+          getDispensesNotCountedTowardQuantity({ request: buildRequest(), dispenses: [pausedOtherStrength] }),
+        ).toEqual([]);
+      });
+      test('handles a null bundle', () => {
+        expect(getDispensesCountedTowardQuantity(null)).toEqual([]);
+        expect(getDispensesNotCountedTowardQuantity(null)).toEqual([]);
+      });
+    });
+
+    describe('computeQuantityRemaining', () => {
+      test('only subtracts dispenses of the ordered drug and unit, and does not throw on a unit mismatch', () => {
+        expect(
+          computeQuantityRemaining({ request: buildRequest(), dispenses: [sameDrug, otherStrength, otherUnit] }),
+        ).toBe(15);
+      });
+    });
+
+    describe('computeFulfillerStatus with restrictTotalQuantityDispensed', () => {
+      test('completes the order once the ordered quantity of the ordered drug has been dispensed', () => {
+        const rest = buildDispense({ id: 'rest', quantity: { value: 15, ...tabletUnit } });
+        expect(
+          computeFulfillerStatus({ request: buildRequest(), dispenses: [sameDrug, otherStrength, rest] }, true),
+        ).toBe(MedicationRequestFulfillerStatus.completed);
+      });
+      test('does not complete the order when only a different formulation has been dispensed', () => {
+        expect(computeFulfillerStatus({ request: buildRequest(), dispenses: [otherStrength] }, true)).toBe(null);
+      });
     });
   });
 });

@@ -25,6 +25,7 @@ import {
   getDosageInstruction,
   getFulfillerStatus,
   getUuidFromReference,
+  isDispenseCountedTowardQuantity,
   markEncounterAsStale,
   revalidate,
 } from '../utils';
@@ -265,6 +266,19 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
     }));
   }, []);
 
+  // when restrictTotalQuantityDispensed is enabled, the quantity is only limited if this dispense counts toward the
+  // quantity ordered, i.e. it is for the same formulation and unit as the prescription (see isDispenseCountedTowardQuantity)
+  const countsTowardQuantityOrdered = isDispenseCountedTowardQuantity(
+    medicationRequestBundle?.request,
+    medicationDispensePayload,
+  );
+  const prescriptionNamesFormulation = !!medicationRequestBundle?.request?.medicationReference?.reference;
+  const isQuantityLimited =
+    config.dispenseBehavior.restrictTotalQuantityDispensed &&
+    countsTowardQuantityOrdered &&
+    quantityRemaining !== null &&
+    quantityRemaining !== undefined;
+
   // whether or not the form is valid and ready to submit
   const isValid = useMemo(() => {
     if (!medicationDispensePayload) {
@@ -286,7 +300,7 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
       medicationDispensePayload.performer &&
       medicationDispensePayload.performer[0]?.actor.reference &&
       medicationDispensePayload.quantity?.value &&
-      (!quantityRemaining || medicationDispensePayload?.quantity?.value <= quantityRemaining) &&
+      (!isQuantityLimited || medicationDispensePayload?.quantity?.value <= quantityRemaining) &&
       medicationDispensePayload.quantity?.code &&
       ((allCodedDosage && !isFreeTextDosage) ||
         (!anyCodedDosage && isFreeTextDosage && medicationDispensePayload.dosageInstruction[0]?.text)) &&
@@ -294,7 +308,7 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
         (medicationDispensePayload.substitution.reason[0]?.coding[0].code &&
           medicationDispensePayload.substitution.type?.coding[0].code))
     );
-  }, [isFreeTextDosage, medicationDispensePayload, quantityRemaining]);
+  }, [isFreeTextDosage, isQuantityLimited, medicationDispensePayload, quantityRemaining]);
 
   // Auto-default "Complete Order With This Dispense" checkbox for orders with no refills
   useEffect(() => {
@@ -357,6 +371,8 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
                   setIsFreeTextDosage={setIsFreeTextDosage}
                   quantityRemaining={quantityRemaining}
                   quantityDispensed={quantityDispensed}
+                  countsTowardQuantityOrdered={countsTowardQuantityOrdered}
+                  prescriptionNamesFormulation={prescriptionNamesFormulation}
                 />
                 {config.completeOrderWithThisDispense && mode === 'enter' && !medicationDispense?.id && (
                   <Checkbox

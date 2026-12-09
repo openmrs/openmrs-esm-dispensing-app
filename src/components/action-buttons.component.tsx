@@ -6,6 +6,7 @@ import {
   computeQuantityRemaining,
   getMostRecentMedicationDispenseStatus,
   computeTotalQuantityDispensed,
+  getDispensesCountedTowardQuantity,
 } from '../utils';
 import { type PharmacyConfig } from '../config-schema';
 import { useProviders } from '../medication-dispense/medication-dispense.resource';
@@ -56,7 +57,7 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
 
   let quantityDispensed = 0;
   if (config.dispenseBehavior.restrictTotalQuantityDispensed && medicationRequestBundle.dispenses) {
-    quantityDispensed = computeTotalQuantityDispensed(medicationRequestBundle.dispenses);
+    quantityDispensed = computeTotalQuantityDispensed(getDispensesCountedTowardQuantity(medicationRequestBundle));
   }
 
   const prescriptionActionsState = {

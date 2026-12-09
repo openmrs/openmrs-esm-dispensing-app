@@ -410,3 +410,75 @@ describe('DispenseForm - Complete Order Checkbox Auto-Default', () => {
     expect(mockSaveMedicationDispense).toHaveBeenCalled();
   });
 });
+
+describe('DispenseForm - restrictTotalQuantityDispensed', () => {
+  beforeEach(() => {
+    mockUseConfig.mockReturnValue({
+      dispenseBehavior: {
+        allowModifyingPrescription: true,
+        restrictTotalQuantityDispensed: true,
+      },
+      completeOrderWithThisDispense: true,
+      enableStockDispense: false,
+    });
+  });
+
+  const renderForm = (medicationDispense: MedicationDispense, quantityRemaining: number) =>
+    render(
+      <DispenseForm
+        {...mockWorkspaceProps}
+        workspaceProps={{
+          medicationDispense,
+          medicationRequestBundle: createMockMedicationRequestBundle(0),
+          mode: 'enter',
+          patientUuid: 'patient-uuid',
+          encounterUuid: 'encounter-uuid',
+          quantityRemaining,
+          quantityDispensed: 30 - quantityRemaining,
+        }}
+        closeWorkspace={mockCloseWorkspace}
+      />,
+    );
+
+  const dispenseButton = () => screen.getByRole('button', { name: /dispense prescription/i });
+
+  test('should not allow dispensing more than the quantity remaining of the prescribed formulation', () => {
+    renderForm(createMockMedicationDispense(), 20);
+    expect(dispenseButton()).toBeDisabled();
+  });
+
+  test('should allow dispensing up to the quantity remaining of the prescribed formulation', () => {
+    renderForm({ ...createMockMedicationDispense(), quantity: { value: 20, code: '385055001' } }, 20);
+    expect(dispenseButton()).toBeEnabled();
+  });
+
+  test('should not limit the quantity when a different formulation is dispensed', () => {
+    renderForm(
+      {
+        ...createMockMedicationDispense(),
+        medicationReference: { reference: 'Medication/other-strength-uuid', display: 'Other strength' },
+        quantity: { value: 60, code: '385055001' },
+      },
+      20,
+    );
+    expect(dispenseButton()).toBeEnabled();
+  });
+
+  test('should not limit the quantity when a different unit is dispensed', () => {
+    renderForm({ ...createMockMedicationDispense(), quantity: { value: 60, code: 'bottle-unit-uuid' } }, 20);
+    expect(dispenseButton()).toBeEnabled();
+  });
+
+  test('should not limit the quantity when restrictTotalQuantityDispensed is disabled', () => {
+    mockUseConfig.mockReturnValue({
+      dispenseBehavior: {
+        allowModifyingPrescription: true,
+        restrictTotalQuantityDispensed: false,
+      },
+      completeOrderWithThisDispense: true,
+      enableStockDispense: false,
+    });
+    renderForm(createMockMedicationDispense(), 20);
+    expect(dispenseButton()).toBeEnabled();
+  });
+});

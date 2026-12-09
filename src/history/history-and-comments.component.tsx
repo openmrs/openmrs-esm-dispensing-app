@@ -30,9 +30,11 @@ import {
   computeNewFulfillerStatusAfterDelete,
   computeQuantityRemaining,
   computeTotalQuantityDispensed,
+  getDispensesCountedTowardQuantity,
   getFulfillerStatus,
   getMedicationRequestBundleContainingMedicationDispense,
   getUuidFromReference,
+  isDispenseCountedTowardQuantity,
   markEncounterAsStale,
   revalidate,
   sortMedicationDispensesByWhenHandedOver,
@@ -178,15 +180,17 @@ const MedicationDispenseActionMenu: React.FC<MedicationDispenseActionMenuProps> 
   ): { workspaceName: string; props: Record<string, unknown> } | undefined => {
     if (medicationDispense.status === MedicationDispenseStatus.completed) {
       // note that since this is an edit, quantity remaining needs to include quantity that is part of this dispense
+      // (if this dispense counts toward the quantity ordered; see isDispenseCountedTowardQuantity)
       let quantityRemaining = null;
       let quantityDispensed = null;
       if (config.dispenseBehavior.restrictTotalQuantityDispensed) {
         quantityRemaining =
           computeQuantityRemaining(medicationRequestBundle) +
-          (medicationDispense?.quantity ? medicationDispense.quantity.value : 0);
-        if (medicationRequestBundle.dispenses) {
-          quantityDispensed = computeTotalQuantityDispensed(medicationRequestBundle.dispenses);
-        }
+          (medicationDispense?.quantity &&
+          isDispenseCountedTowardQuantity(medicationRequestBundle.request, medicationDispense)
+            ? medicationDispense.quantity.value
+            : 0);
+        quantityDispensed = computeTotalQuantityDispensed(getDispensesCountedTowardQuantity(medicationRequestBundle));
       }
 
       const dispenseFormProps = {

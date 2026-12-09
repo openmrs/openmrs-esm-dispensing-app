@@ -1,7 +1,7 @@
 import React from 'react';
-import { vi, describe, test, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
-import { useConfig, useSession } from '@openmrs/esm-framework';
+import { vi, describe, expect, test, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { useConfig, useSession, userHasAccess } from '@openmrs/esm-framework';
 import { type MedicationDispense, MedicationDispenseStatus } from '../types';
 import MedicationDispenseReview from './medication-dispense-review.component';
 import { useProviders } from '../medication-dispense/medication-dispense.resource';
@@ -18,6 +18,7 @@ vi.mock('../medication-dispense/medication-dispense.resource', async (importOrig
 const mockUseConfig = vi.mocked(useConfig);
 const mockUseProviders = vi.mocked(useProviders);
 const mockUseSession = vi.mocked(useSession);
+const mockUserHasAccess = vi.mocked(userHasAccess);
 
 beforeEach(() => {
   mockUseConfig.mockReturnValue({
@@ -39,113 +40,113 @@ beforeEach(() => {
   } as any);
 });
 
-describe('Medication Dispense Review Component tests', () => {
-  test('component should render medication dispense review', () => {
-    const medicationDispense: MedicationDispense = {
-      resourceType: 'MedicationDispense',
-      id: 'ff2fa24c-b0d4-457c-bbdf-7d6512b8b746',
-      type: {
-        coding: [
-          {
-            code: '123',
-          },
-        ],
+const medicationDispense: MedicationDispense = {
+  resourceType: 'MedicationDispense',
+  id: 'ff2fa24c-b0d4-457c-bbdf-7d6512b8b746',
+  type: {
+    coding: [
+      {
+        code: '123',
       },
-      meta: {
-        lastUpdated: '2023-01-10T10:52:36.000-05:00',
-      },
-      status: MedicationDispenseStatus.completed,
-      medicationReference: {
-        reference: 'Medication/78f96684-dfbe-11e9-8a34-2a2ae2dbcce4',
-        type: 'Medication',
-        display: 'Lamivudine (3TC), Oral solution, 10mg/mL, 240mL bottle',
-      },
-      subject: {
-        reference: 'Patient/b36dbb26-8309-4d51-80ed-07bbb63ab928',
-        type: 'Patient',
-        display: 'Test, Fiona (ZL EMR ID: Y480K4)',
-      },
-      performer: [
-        {
-          actor: {
-            reference: 'Practitioner/6558dfef-bfe1-488e-b048-ed286aded924',
-            type: 'Practitioner',
-            identifier: {
-              value: 'LADAL',
-            },
-            display: 'Dylan, Bob (Identifier: LADAL)',
-          },
+    ],
+  },
+  meta: {
+    lastUpdated: '2023-01-10T10:52:36.000-05:00',
+  },
+  status: MedicationDispenseStatus.completed,
+  medicationReference: {
+    reference: 'Medication/78f96684-dfbe-11e9-8a34-2a2ae2dbcce4',
+    type: 'Medication',
+    display: 'Lamivudine (3TC), Oral solution, 10mg/mL, 240mL bottle',
+  },
+  subject: {
+    reference: 'Patient/b36dbb26-8309-4d51-80ed-07bbb63ab928',
+    type: 'Patient',
+    display: 'Test, Fiona (ZL EMR ID: Y480K4)',
+  },
+  performer: [
+    {
+      actor: {
+        reference: 'Practitioner/6558dfef-bfe1-488e-b048-ed286aded924',
+        type: 'Practitioner',
+        identifier: {
+          value: 'LADAL',
         },
-      ],
-      location: {
-        reference: 'Location/47521fa1-ac7f-4fdb-b167-a86fe223a3d9',
-        type: 'Location',
-        display: 'Klinik MNT',
+        display: 'Dylan, Bob (Identifier: LADAL)',
       },
-      authorizingPrescription: [
-        {
-          reference: 'MedicationRequest/9e416e5f-a435-433c-99d3-8b2fd1e8a421',
-          type: 'MedicationRequest',
-        },
-      ],
-      quantity: {
-        value: 30.0,
-        unit: 'Tablet',
-        system: 'http://snomed.info/sct',
-        code: '385055001',
-      },
-      whenPrepared: '2023-01-10T10:52:22-05:00',
-      whenHandedOver: '2023-01-10T10:52:22-05:00',
-      dosageInstruction: [
-        {
-          timing: {
-            code: {
-              coding: [
-                {
-                  code: '023bee9c-2dbb-483c-8401-46f0ccf6b333',
-                  display: 'ON (night)',
-                },
-              ],
-              text: 'ON (night)',
-            },
-          },
-          asNeededBoolean: false,
-          route: {
-            coding: [
-              {
-                code: '46aaaca8-1f21-410a-aac9-67bfcc1fd577',
-                display: 'Oral',
-              },
-              {
-                system: 'https://openconceptlab.org/orgs/CIEL/sources/CIEL',
-                code: '160240',
-                display: 'Oral',
-              },
-              {
-                system: 'http://snomed.info/sct',
-                code: '26643006',
-                display: 'Oral',
-              },
-            ],
-            text: 'Oral',
-          },
-          doseAndRate: [
+    },
+  ],
+  location: {
+    reference: 'Location/47521fa1-ac7f-4fdb-b167-a86fe223a3d9',
+    type: 'Location',
+    display: 'Klinik MNT',
+  },
+  authorizingPrescription: [
+    {
+      reference: 'MedicationRequest/9e416e5f-a435-433c-99d3-8b2fd1e8a421',
+      type: 'MedicationRequest',
+    },
+  ],
+  quantity: {
+    value: 30.0,
+    unit: 'Tablet',
+    system: 'http://snomed.info/sct',
+    code: '385055001',
+  },
+  whenPrepared: '2023-01-10T10:52:22-05:00',
+  whenHandedOver: '2023-01-10T10:52:22-05:00',
+  dosageInstruction: [
+    {
+      timing: {
+        code: {
+          coding: [
             {
-              doseQuantity: {
-                value: 1.0,
-                unit: 'Tablet',
-                system: 'http://snomed.info/sct',
-                code: '385055001',
-              },
+              code: '023bee9c-2dbb-483c-8401-46f0ccf6b333',
+              display: 'ON (night)',
             },
           ],
+          text: 'ON (night)',
+        },
+      },
+      asNeededBoolean: false,
+      route: {
+        coding: [
+          {
+            code: '46aaaca8-1f21-410a-aac9-67bfcc1fd577',
+            display: 'Oral',
+          },
+          {
+            system: 'https://openconceptlab.org/orgs/CIEL/sources/CIEL',
+            code: '160240',
+            display: 'Oral',
+          },
+          {
+            system: 'http://snomed.info/sct',
+            code: '26643006',
+            display: 'Oral',
+          },
+        ],
+        text: 'Oral',
+      },
+      doseAndRate: [
+        {
+          doseQuantity: {
+            value: 1.0,
+            unit: 'Tablet',
+            system: 'http://snomed.info/sct',
+            code: '385055001',
+          },
         },
       ],
-      substitution: {
-        wasSubstituted: false,
-      },
-    };
+    },
+  ],
+  substitution: {
+    wasSubstituted: false,
+  },
+};
 
+describe('Medication Dispense Review Component tests', () => {
+  test('component should render medication dispense review', () => {
     const mockUpdate = vi.fn();
     render(
       <MedicationDispenseReview
@@ -159,5 +160,89 @@ describe('Medication Dispense Review Component tests', () => {
     );
 
     // TODO test expected views and various interactions
+  });
+
+  describe('with restrictTotalQuantityDispensed enabled', () => {
+    beforeEach(() => {
+      mockUseConfig.mockReturnValue({
+        dispenseBehavior: {
+          allowModifyingPrescription: true,
+          restrictTotalQuantityDispensed: true,
+        },
+        completeOrderWithThisDispense: true,
+        valueSets: {
+          substitutionType: { uuid: '123' },
+          substitutionReason: { uuid: 'abc' },
+        },
+      });
+      mockUseSession.mockReturnValue({
+        user: { uuid: 'user-uuid-123' },
+        currentProvider: {
+          uuid: 'user-uuid-123',
+          identifier: 'user-identifier-123',
+        },
+      } as any);
+      mockUserHasAccess.mockReturnValue(true);
+    });
+
+    const renderReview = (props: {
+      quantityRemaining: number;
+      countsTowardQuantityOrdered?: boolean;
+      prescriptionNamesFormulation?: boolean;
+      dispense?: MedicationDispense;
+    }) =>
+      render(
+        <MedicationDispenseReview
+          medicationDispense={props.dispense ?? medicationDispense}
+          updateMedicationDispense={vi.fn()}
+          isFreeTextDosage={false}
+          setIsFreeTextDosage={() => {}}
+          quantityRemaining={props.quantityRemaining}
+          quantityDispensed={0}
+          countsTowardQuantityOrdered={props.countsTowardQuantityOrdered}
+          prescriptionNamesFormulation={props.prescriptionNamesFormulation}
+        />,
+      );
+
+    test('shows the quantity remaining for the prescribed formulation', () => {
+      renderReview({ quantityRemaining: 40 });
+      expect(screen.getByText(/quantity remaining to dispense: 40/i)).toBeInTheDocument();
+      expect(screen.queryByText(/cannot exceed the quantity prescribed/i)).not.toBeInTheDocument();
+    });
+
+    test('explains the error when the quantity is more than the quantity remaining', () => {
+      renderReview({ quantityRemaining: 20 });
+      expect(
+        screen.getByText(
+          'Dispensed quantity cannot exceed the quantity prescribed by the prescriber. Please enter a quantity equal to or less than the prescribed amount.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    test('shows a notice and no limit when a different formulation or unit is dispensed', () => {
+      renderReview({ quantityRemaining: 20, countsTowardQuantityOrdered: false });
+      expect(screen.getByText(/quantity not checked/i)).toBeInTheDocument();
+      expect(screen.getByText(/different formulation or unit than was prescribed/i)).toBeInTheDocument();
+      expect(screen.queryByText(/quantity remaining to dispense/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/cannot exceed the quantity prescribed/i)).not.toBeInTheDocument();
+    });
+
+    test('mentions the complete order checkbox for a new dispense only', () => {
+      const { unmount } = renderReview({
+        quantityRemaining: 20,
+        countsTowardQuantityOrdered: false,
+        dispense: { ...medicationDispense, id: undefined },
+      });
+      expect(screen.getByText(/tick 'complete order with this dispense'/i)).toBeInTheDocument();
+      unmount();
+
+      renderReview({ quantityRemaining: 20, countsTowardQuantityOrdered: false });
+      expect(screen.queryByText(/tick 'complete order with this dispense'/i)).not.toBeInTheDocument();
+    });
+
+    test('shows a notice when the prescription does not specify a formulation', () => {
+      renderReview({ quantityRemaining: 20, countsTowardQuantityOrdered: false, prescriptionNamesFormulation: false });
+      expect(screen.getByText(/this prescription doesn't specify a formulation/i)).toBeInTheDocument();
+    });
   });
 });

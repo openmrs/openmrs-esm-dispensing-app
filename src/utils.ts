@@ -28,8 +28,7 @@ import {
 type ScopedMutator = ReturnType<typeof useSWRConfig>['mutate'];
 
 const unitsDontMatchErrorMessage =
-  "Misconfiguration, please contact your System Administrator:  Can't calculate quantity dispensed if units don't match. Likely issue: allowModifyingPrescription and restrictTotalQuantityDispensed configuration parameters both set to true. " +
-  'Either set restrictTotalQuantityDispensed to false or set allowModifyingPrescription to false. If you have previously entered dispense events that modified prescriptions, you will likely need to clean up or remove that data before setting restrictTotalQuantityDispensed to true.';
+  "Can't calculate total quantity dispensed because the dispenses use different quantity units. Only dispenses in the same unit can be added together.";
 
 /**
  * Computes the fulfiller status for a bundle
@@ -272,16 +271,90 @@ export function computePrescriptionStatusMessageCode(
   return null;
 }
 
+/**
+ * Whether a dispense counts toward the quantity ordered on its medication request (used when
+ * "dispenseBehavior.restrictTotalQuantityDispensed" is enabled).
+ *
+ * A dispense counts only if it is for the same medication as the request, and in the same quantity unit:
+ * - if the request or the dispense names a specific drug (formulation), both must name the same drug
+ * - otherwise (the request names only the medicine concept), both must reference the same concept
+ * - if either the request or the dispense has no quantity unit, the unit is not compared (consistent with getQuantityUnitsMatch)
+ *
+ * Dispenses of a different formulation, or in a different unit, cannot be meaningfully added to the quantity ordered,
+ * so they do not count toward it.
+ *
+ * @param medicationRequest
+ * @param medicationDispense
+ */
+export function isDispenseCountedTowardQuantity(
+  medicationRequest: MedicationRequest,
+  medicationDispense: MedicationDispense,
+): boolean {
+  if (!medicationRequest || !medicationDispense) {
+    return false;
+  }
+
+  const requestDrug = medicationRequest.medicationReference?.reference || null;
+  const dispenseDrug = medicationDispense.medicationReference?.reference || null;
+  let sameMedication: boolean;
+  if (requestDrug || dispenseDrug) {
+    sameMedication = requestDrug === dispenseDrug;
+  } else {
+    const requestConcept = getConceptCodingUuid(medicationRequest.medicationCodeableConcept?.coding);
+    const dispenseConcept = getConceptCodingUuid(medicationDispense.medicationCodeableConcept?.coding);
+    sameMedication = !requestConcept || !dispenseConcept || requestConcept === dispenseConcept;
+  }
+
+  const requestUnit = getQuantity(medicationRequest)?.code;
+  const dispenseUnit = getQuantity(medicationDispense)?.code;
+  const sameUnit = !requestUnit || !dispenseUnit || requestUnit === dispenseUnit;
+
+  return sameMedication && sameUnit;
+}
+
+/**
+ * Returns the dispenses in the bundle that count toward the quantity ordered (see isDispenseCountedTowardQuantity)
+ * @param medicationRequestBundle
+ */
+export function getDispensesCountedTowardQuantity(
+  medicationRequestBundle: MedicationRequestBundle,
+): Array<MedicationDispense> {
+  return (
+    medicationRequestBundle?.dispenses?.filter((dispense) =>
+      isDispenseCountedTowardQuantity(medicationRequestBundle.request, dispense),
+    ) ?? []
+  );
+}
+
+/**
+ * Returns the completed dispenses in the bundle that do *not* count toward the quantity ordered, because they are for
+ * a different formulation or unit than the request (see isDispenseCountedTowardQuantity)
+ * @param medicationRequestBundle
+ */
+export function getDispensesNotCountedTowardQuantity(
+  medicationRequestBundle: MedicationRequestBundle,
+): Array<MedicationDispense> {
+  return (
+    medicationRequestBundle?.dispenses?.filter(
+      (dispense) =>
+        dispense.status === MedicationDispenseStatus.completed &&
+        !isDispenseCountedTowardQuantity(medicationRequestBundle.request, dispense),
+    ) ?? []
+  );
+}
+
+/**
+ * Computes the quantity remaining to dispense on a request: the total quantity ordered (including refills) minus the
+ * quantity dispensed. Only dispenses of the same medication and unit as the request are subtracted
+ * (see isDispenseCountedTowardQuantity).
+ *
+ * @param medicationRequestBundle
+ */
 export function computeQuantityRemaining(medicationRequestBundle: MedicationRequestBundle): number {
   if (medicationRequestBundle) {
-    // hard protect against quantity type mistmatch
-    if (!getQuantityUnitsMatch([medicationRequestBundle.request, ...medicationRequestBundle.dispenses])) {
-      throw new Error(unitsDontMatchErrorMessage);
-    }
-
     return (
       computeTotalQuantityOrdered(medicationRequestBundle.request) -
-      computeTotalQuantityDispensed(medicationRequestBundle.dispenses)
+      computeTotalQuantityDispensed(getDispensesCountedTowardQuantity(medicationRequestBundle))
     );
   }
   return 0;
