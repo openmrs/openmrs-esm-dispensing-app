@@ -212,9 +212,11 @@ describe('Medication Dispense Review Component tests', () => {
     const quantityInput = screen.getByRole('spinbutton', { name: /quantity/i });
     await user.clear(quantityInput);
     expect(quantityInput).toHaveValue(null);
+    expect(screen.getByText('Number is not valid')).toBeInTheDocument();
 
     await user.type(quantityInput, '90');
     expect(quantityInput).toHaveValue(90);
+    expect(screen.queryByText('Number is not valid')).not.toBeInTheDocument();
   });
   test('clearing the dose and typing a new one does not keep a leading zero', async () => {
     const user = userEvent.setup();
@@ -232,9 +234,11 @@ describe('Medication Dispense Review Component tests', () => {
     const doseInput = screen.getByRole('spinbutton', { name: /dose/i });
     await user.clear(doseInput);
     expect(doseInput).toHaveValue(null);
+    expect(screen.getByText('Number is not valid')).toBeInTheDocument();
 
     await user.type(doseInput, '2');
     expect(doseInput).toHaveValue(2);
+    expect(screen.queryByText('Number is not valid')).not.toBeInTheDocument();
   });
   test('changing the formulation leaves quantity and dose empty, not 0', async () => {
     const user = userEvent.setup();
