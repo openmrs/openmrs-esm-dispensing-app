@@ -361,7 +361,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
             invalidText={
               medicationDispense.quantity.value == null
                 ? t('required', 'Required')
-                : t('numberIsNotValid', 'Number is not valid')
+                : t('valueOutOfRange', 'Value out of range')
             }
             label={
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>{t('quantity', 'Quantity')}</div>
@@ -475,7 +475,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                 invalidText={
                   medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value == null
                     ? t('required', 'Required')
-                    : t('numberIsNotValid', 'Number is not valid')
+                    : t('valueOutOfRange', 'Value out of range')
                 }
                 min={0}
                 label={t('dose', 'Dose')}

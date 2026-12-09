@@ -232,6 +232,20 @@ describe('Medication Dispense Review Component tests', () => {
     expect(doseInput).toHaveValue(2);
     expect(screen.queryByText('Required')).not.toBeInTheDocument();
   });
+  test('a negative dose shows that the value is out of range', async () => {
+    const user = userEvent.setup();
+    mockUseConfig.mockReturnValue({
+      dispenseBehavior: { allowModifyingPrescription: true, restrictTotalQuantityDispensed: false },
+      valueSets: { substitutionType: { uuid: '123' }, substitutionReason: { uuid: 'abc' } },
+    });
+    render(<StatefulReview />);
+
+    const doseInput = screen.getByRole('spinbutton', { name: /dose/i });
+    await user.clear(doseInput);
+    await user.type(doseInput, '-1');
+    expect(screen.getByText('Value out of range')).toBeInTheDocument();
+    expect(screen.queryByText('Required')).not.toBeInTheDocument();
+  });
   test('changing the formulation leaves quantity and dose empty, not 0', async () => {
     const user = userEvent.setup();
     mockUseConfig.mockReturnValue({
