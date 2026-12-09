@@ -464,7 +464,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
             <div className={styles.dispenseDetailsContainer}>
               <NumberInput
                 allowEmpty={true}
-                invalid={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value === undefined}
+                invalid={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value == null}
                 disabled={!userCanModify || !allowEditing}
                 hideSteppers={true}
                 id="dosingQuantity"
