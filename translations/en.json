@@ -87,6 +87,7 @@
   "medicationFormulation": "Medication Formulation",
   "medicationListUpdated": "Medication dispense list has been updated.",
   "missedCollections": "Missed collections",
+  "mustBeGreaterThanZero": "Must be greater than 0",
   "noAllergyDetailsFound": "No allergy details found",
   "noHistoryFound": "No history found",
   "noPrescriptionsFound": "No prescriptions found",

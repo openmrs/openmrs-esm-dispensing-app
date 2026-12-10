@@ -350,10 +350,15 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
           <NumberInput
             allowEmpty={true}
             value={medicationDispense.quantity.value}
+            invalid={!(medicationDispense.quantity.value > 0)}
             disabled={!userCanModify}
             hideSteppers={true}
             id="quantity"
-            invalidText={t('numberIsNotValid', 'Number is not valid')}
+            invalidText={
+              medicationDispense.quantity.value > 0
+                ? t('numberIsNotValid', 'Number is not valid')
+                : t('mustBeGreaterThanZero', 'Must be greater than 0')
+            }
             label={
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>{t('quantity', 'Quantity')}</div>
             }
@@ -461,8 +466,13 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                 allowEmpty={false}
                 disabled={!userCanModify || !allowEditing}
                 hideSteppers={true}
+                invalid={!(medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value > 0)}
                 id="dosingQuantity"
-                invalidText={t('numberIsNotValid', 'Number is not valid')}
+                invalidText={
+                  medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value > 0
+                    ? t('numberIsNotValid', 'Number is not valid')
+                    : t('mustBeGreaterThanZero', 'Must be greater than 0')
+                }
                 min={0}
                 label={t('dose', 'Dose')}
                 value={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value}
