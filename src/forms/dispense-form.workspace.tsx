@@ -271,13 +271,13 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
       return false;
     }
     const anyCodedDosage =
-      medicationDispensePayload.dosageInstruction[0]?.doseAndRate[0]?.doseQuantity?.value ||
-      medicationDispensePayload.dosageInstruction[0]?.doseAndRate[0]?.doseQuantity?.code ||
+      (medicationDispensePayload.dosageInstruction[0]?.doseAndRate[0]?.doseQuantity?.value > 0 &&
+        medicationDispensePayload.dosageInstruction[0]?.doseAndRate[0]?.doseQuantity?.code) ||
       medicationDispensePayload.dosageInstruction[0]?.route?.coding[0]?.code ||
       medicationDispensePayload.dosageInstruction[0]?.timing?.code?.coding[0].code;
 
     const allCodedDosage =
-      medicationDispensePayload.dosageInstruction[0]?.doseAndRate[0]?.doseQuantity?.value &&
+      medicationDispensePayload.dosageInstruction[0]?.doseAndRate[0]?.doseQuantity?.value > 0 &&
       medicationDispensePayload.dosageInstruction[0]?.doseAndRate[0]?.doseQuantity?.code &&
       medicationDispensePayload.dosageInstruction[0]?.route?.coding[0]?.code &&
       medicationDispensePayload.dosageInstruction[0]?.timing?.code?.coding[0].code;
