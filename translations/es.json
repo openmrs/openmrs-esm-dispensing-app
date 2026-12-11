@@ -66,7 +66,6 @@
   "noAllergyDetailsFound": "No se encontraron detalles de alergias",
   "noPrescriptionsToDisplay": "No hay recetas para mostrar",
   "noRefills": "Sin recargas",
-  "numberIsNotValid": "El número no es válido",
   "ordered": "Ordenado",
   "orders": "Órdenes",
   "ordersForHomeDelivery": "Órdenes para entrega a domicilio",
@@ -93,6 +92,7 @@
   "reasonForClose": "Razón del cierre",
   "reasonForPause": "Razón de la pausa",
   "refills": "Reabastecimientos",
+  "required": "Requerido",
   "route": "Vía",
   "search": "Buscar",
   "searchByPatientIdOrName": "Guardar por ID o nombre del paciente",
@@ -111,5 +111,6 @@
   "tabList": "Lista de Pestañas",
   "today": "Hoy",
   "updateStatusFailed": "Falló Actualizar Estado",
+  "valueOutOfRange": "Valor fuera de rango",
   "view": "Ver"
 }
