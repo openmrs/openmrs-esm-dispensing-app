@@ -107,7 +107,7 @@
   font-size: 0.8rem;
 }
 
-// Carbon's info colour (support-info), as on info notifications
+// Carbon's info colour, as on info notifications
 svg.quantityNotTrackedIcon {
-  fill: #0043ce;
+  fill: var(--cds-support-info, #0043ce);
 }

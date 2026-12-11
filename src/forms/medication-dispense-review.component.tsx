@@ -72,12 +72,13 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
   const restrictTotalQuantityDispensed = config.dispenseBehavior.restrictTotalQuantityDispensed;
-  const isQuantityLimited = restrictTotalQuantityDispensed && countsTowardQuantityOrdered;
-  const exceedsQuantityRemaining =
-    isQuantityLimited &&
+  // the quantity is only limited when there is a quantity remaining to check against (none if no quantity was ordered)
+  const isQuantityLimited =
+    restrictTotalQuantityDispensed &&
+    countsTowardQuantityOrdered &&
     quantityRemaining !== null &&
-    quantityRemaining !== undefined &&
-    medicationDispense.quantity?.value > quantityRemaining;
+    quantityRemaining !== undefined;
+  const exceedsQuantityRemaining = isQuantityLimited && medicationDispense.quantity?.value > quantityRemaining;
   // the quantity remaining is shown, but leaves out earlier dispenses of a different formulation or unit
   const quantityNotTracked = isQuantityLimited && hasOtherDispensesNotCounted;
   const session = useSession();
@@ -405,7 +406,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
               <p className={styles.quantitySummary}>
                 {t('quantityPrescribed', 'Quantity Prescribed')}: {quantityPrescribed}
               </p>
-              {countsTowardQuantityOrdered ? (
+              {countsTowardQuantityOrdered && quantityRemaining !== null && quantityRemaining !== undefined ? (
                 <>
                   <p className={styles.quantitySummary}>
                     {t('quantityDispensed', 'Quantity Dispensed')}: {quantityDispensed}
@@ -431,10 +432,11 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
               medicationDispense.quantity.value == null
                 ? t('required', 'Required')
                 : exceedsQuantityRemaining
-                  ? t(
-                      'quantityExceedsPrescribed',
-                      'Dispensed quantity cannot exceed the quantity prescribed by the prescriber. Please enter a quantity equal to or less than the prescribed amount.',
-                    )
+                  ? t('quantityExceedsRemaining', {
+                      defaultValue:
+                        'Dispensed quantity cannot exceed the quantity remaining to dispense ({{quantityRemaining}}). Please enter a quantity equal to or less than the remaining amount.',
+                      quantityRemaining,
+                    })
                   : t('valueOutOfRange', 'Value out of range')
             }
             label={

@@ -227,7 +227,7 @@ describe('Medication Dispense Review Component tests', () => {
     });
 
     const renderReview = (props: {
-      quantityRemaining: number;
+      quantityRemaining: number | null;
       countsTowardQuantityOrdered?: boolean;
       prescriptionNamesFormulation?: boolean;
       hasOtherDispensesNotCounted?: boolean;
@@ -250,16 +250,13 @@ describe('Medication Dispense Review Component tests', () => {
     test('shows the quantity remaining for the prescribed formulation', () => {
       renderReview({ quantityRemaining: 40 });
       expect(screen.getByText(/quantity remaining to dispense: 40/i)).toBeInTheDocument();
-      expect(screen.queryByText(/cannot exceed the quantity prescribed/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/cannot exceed the quantity remaining/i)).not.toBeInTheDocument();
     });
 
     test('explains the error when the quantity is more than the quantity remaining', () => {
       renderReview({ quantityRemaining: 20 });
-      expect(
-        screen.getByText(
-          'Dispensed quantity cannot exceed the quantity prescribed by the prescriber. Please enter a quantity equal to or less than the prescribed amount.',
-        ),
-      ).toBeInTheDocument();
+      // the test translation mock doesn't interpolate, so only the fixed text is checked
+      expect(screen.getByText(/cannot exceed the quantity remaining to dispense/i)).toBeInTheDocument();
     });
 
     test('shows a notice and no limit when a different formulation or unit is dispensed', () => {
@@ -267,7 +264,7 @@ describe('Medication Dispense Review Component tests', () => {
       expect(screen.getByText(/quantity not checked/i)).toBeInTheDocument();
       expect(screen.getByText(/different formulation or unit than was prescribed/i)).toBeInTheDocument();
       expect(screen.queryByText(/quantity remaining to dispense/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/cannot exceed the quantity prescribed/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/cannot exceed the quantity remaining/i)).not.toBeInTheDocument();
     });
 
     test('mentions the complete order checkbox for a new dispense only', () => {
@@ -286,6 +283,13 @@ describe('Medication Dispense Review Component tests', () => {
     test('shows a notice when the prescription does not specify a formulation', () => {
       renderReview({ quantityRemaining: 20, countsTowardQuantityOrdered: false, prescriptionNamesFormulation: false });
       expect(screen.getByText(/this prescription doesn't specify a formulation/i)).toBeInTheDocument();
+    });
+
+    test('does not limit the quantity when no quantity was ordered', () => {
+      renderReview({ quantityRemaining: null });
+      expect(screen.queryByText(/cannot exceed the quantity remaining/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/quantity remaining to dispense/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('spinbutton', { name: /quantity/i })).not.toHaveAttribute('max');
     });
 
     test('shows an info button with the not tracked message when earlier dispenses are not counted', async () => {

@@ -131,7 +131,7 @@
   "proceedAnyway": "Proceed Anyway",
   "quantity": "Quantity",
   "quantityDispensed": "Quantity Dispensed",
-  "quantityExceedsPrescribed": "Dispensed quantity cannot exceed the quantity prescribed by the prescriber. Please enter a quantity equal to or less than the prescribed amount.",
+  "quantityExceedsRemaining": "Dispensed quantity cannot exceed the quantity remaining to dispense ({{quantityRemaining}}). Please enter a quantity equal to or less than the remaining amount.",
   "quantityNotChecked": "Quantity not checked",
   "quantityNotCheckedCompleteOrderHint": "Tick 'Complete order with this dispense' if this fills the prescription.",
   "quantityNotCheckedDifferentFormulation": "You're dispensing a different formulation or unit than was prescribed, so the quantity isn't checked against the prescription and won't count toward the quantity remaining.",

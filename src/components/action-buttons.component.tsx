@@ -56,7 +56,12 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
   }
 
   let quantityDispensed = 0;
-  if (config.dispenseBehavior.restrictTotalQuantityDispensed && medicationRequestBundle.dispenses) {
+  // with no quantity ordered (quantityRemaining null) there is nothing to track, and the dispenses may use different units
+  if (
+    config.dispenseBehavior.restrictTotalQuantityDispensed &&
+    quantityRemaining !== null &&
+    medicationRequestBundle.dispenses
+  ) {
     quantityDispensed = computeTotalQuantityDispensed(getDispensesCountedTowardQuantity(medicationRequestBundle));
   }
 

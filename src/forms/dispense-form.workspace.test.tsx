@@ -425,7 +425,7 @@ describe('DispenseForm - restrictTotalQuantityDispensed', () => {
     });
   });
 
-  const renderForm = (medicationDispense: MedicationDispense, quantityRemaining: number) =>
+  const renderForm = (medicationDispense: MedicationDispense, quantityRemaining: number | null) =>
     render(
       <DispenseForm
         {...mockWorkspaceProps}
@@ -463,6 +463,11 @@ describe('DispenseForm - restrictTotalQuantityDispensed', () => {
       },
       20,
     );
+    expect(dispenseButton()).toBeEnabled();
+  });
+
+  test('should not limit the quantity when no quantity was ordered', () => {
+    renderForm(createMockMedicationDispense(), null);
     expect(dispenseButton()).toBeEnabled();
   });
 

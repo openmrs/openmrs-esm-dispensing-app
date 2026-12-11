@@ -3065,11 +3065,21 @@ describe('Util Tests', () => {
       });
     });
 
+    const noQuantityRequest = buildRequest({
+      dispenseRequest: { numberOfRepeatsAllowed: 0, quantity: undefined, validityPeriod: { start: '' } },
+    });
+
     describe('computeQuantityRemaining', () => {
       test('only subtracts dispenses of the ordered drug and unit, and does not throw on a unit mismatch', () => {
         expect(
           computeQuantityRemaining({ request: buildRequest(), dispenses: [sameDrug, otherStrength, otherUnit] }),
         ).toBe(15);
+      });
+      test('returns null, not 0, when no quantity was ordered', () => {
+        expect(computeQuantityRemaining({ request: noQuantityRequest, dispenses: [] })).toBeNull();
+      });
+      test('does not throw when no quantity was ordered and the dispenses use different units', () => {
+        expect(computeQuantityRemaining({ request: noQuantityRequest, dispenses: [sameDrug, otherUnit] })).toBeNull();
       });
     });
 
@@ -3082,6 +3092,52 @@ describe('Util Tests', () => {
       });
       test('does not complete the order when only a different formulation has been dispensed', () => {
         expect(computeFulfillerStatus({ request: buildRequest(), dispenses: [otherStrength] }, true)).toBe(null);
+      });
+      test('completes an order with no quantity ordered after a dispense, as before', () => {
+        expect(computeFulfillerStatus({ request: noQuantityRequest, dispenses: [sameDrug] }, true)).toBe(
+          MedicationRequestFulfillerStatus.completed,
+        );
+      });
+
+      describe('an order completed by hand after a dispense of a different formulation', () => {
+        const completedRequest = buildRequest({ status: MedicationRequestStatus.completed });
+        const bundle = { request: completedRequest, dispenses: [otherStrength, sameDrug] };
+
+        test('stays completed when a dispense is edited', () => {
+          expect(
+            computeNewFulfillerStatusAfterDispenseEvent(
+              { ...otherStrength, quantity: { value: 30, ...tabletUnit } },
+              bundle,
+              true,
+            ),
+          ).toBe(MedicationRequestFulfillerStatus.completed);
+          expect(
+            computeNewFulfillerStatusAfterDispenseEvent(
+              { ...sameDrug, quantity: { value: 4, ...tabletUnit } },
+              bundle,
+              true,
+            ),
+          ).toBe(MedicationRequestFulfillerStatus.completed);
+        });
+
+        test('is reopened when a completed dispense is deleted', () => {
+          expect(computeNewFulfillerStatusAfterDelete(sameDrug, bundle, true)).toBe(null);
+        });
+      });
+
+      test('reopens a completed order whose dispenses all count when an edit leaves quantity remaining, as before', () => {
+        const rest = buildDispense({ id: 'rest', quantity: { value: 15, ...tabletUnit } });
+        const bundle = {
+          request: buildRequest({ status: MedicationRequestStatus.completed }),
+          dispenses: [sameDrug, rest],
+        };
+        expect(
+          computeNewFulfillerStatusAfterDispenseEvent(
+            { ...rest, quantity: { value: 10, ...tabletUnit } },
+            bundle,
+            true,
+          ),
+        ).toBe(null);
       });
     });
   });

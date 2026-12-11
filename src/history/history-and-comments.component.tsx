@@ -184,13 +184,15 @@ const MedicationDispenseActionMenu: React.FC<MedicationDispenseActionMenuProps> 
       let quantityRemaining = null;
       let quantityDispensed = null;
       if (config.dispenseBehavior.restrictTotalQuantityDispensed) {
-        quantityRemaining =
-          computeQuantityRemaining(medicationRequestBundle) +
-          (medicationDispense?.quantity &&
-          isDispenseCountedTowardQuantity(medicationRequestBundle.request, medicationDispense)
-            ? medicationDispense.quantity.value
-            : 0);
-        quantityDispensed = computeTotalQuantityDispensed(getDispensesCountedTowardQuantity(medicationRequestBundle));
+        quantityRemaining = computeQuantityRemaining(medicationRequestBundle);
+        if (quantityRemaining !== null) {
+          quantityRemaining +=
+            medicationDispense?.quantity &&
+            isDispenseCountedTowardQuantity(medicationRequestBundle.request, medicationDispense)
+              ? medicationDispense.quantity.value
+              : 0;
+          quantityDispensed = computeTotalQuantityDispensed(getDispensesCountedTowardQuantity(medicationRequestBundle));
+        }
       }
 
       const dispenseFormProps = {
