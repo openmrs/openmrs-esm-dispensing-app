@@ -42,7 +42,9 @@ const mockWorkspaceProps = {
 // Mock the child components
 vi.mock('./medication-dispense-review.component', () => ({
   __esModule: true,
-  default: () => <div>Medication Dispense Review</div>,
+  default: ({ hasOtherDispensesNotCounted }: { hasOtherDispensesNotCounted?: boolean }) => (
+    <div>Medication Dispense Review{hasOtherDispensesNotCounted ? ' (other dispenses not counted)' : ''}</div>
+  ),
 }));
 
 vi.mock('./stock-dispense/stock-dispense.component', () => ({
@@ -467,6 +469,53 @@ describe('DispenseForm - restrictTotalQuantityDispensed', () => {
   test('should not limit the quantity when a different unit is dispensed', () => {
     renderForm({ ...createMockMedicationDispense(), quantity: { value: 60, code: 'bottle-unit-uuid' } }, 20);
     expect(dispenseButton()).toBeEnabled();
+  });
+
+  describe('other dispenses not counted toward the quantity', () => {
+    const otherFormulationDispense = {
+      ...createMockMedicationDispense(),
+      id: 'other-formulation-dispense-id',
+      status: MedicationDispenseStatus.completed,
+      medicationReference: { reference: 'Medication/other-strength-uuid', display: 'Other strength' },
+    };
+
+    const renderWithDispenses = (medicationDispense: MedicationDispense, dispenses: Array<MedicationDispense>) =>
+      render(
+        <DispenseForm
+          {...mockWorkspaceProps}
+          workspaceProps={{
+            medicationDispense,
+            medicationRequestBundle: { ...createMockMedicationRequestBundle(0), dispenses },
+            mode: 'enter',
+            patientUuid: 'patient-uuid',
+            encounterUuid: 'encounter-uuid',
+            quantityRemaining: 20,
+            quantityDispensed: 10,
+          }}
+          closeWorkspace={mockCloseWorkspace}
+        />,
+      );
+
+    test('are flagged when a different formulation was dispensed earlier', () => {
+      renderWithDispenses(createMockMedicationDispense(), [otherFormulationDispense]);
+      expect(screen.getByText(/other dispenses not counted/i)).toBeInTheDocument();
+    });
+
+    test('are not flagged when all earlier dispenses were of the prescribed formulation', () => {
+      renderWithDispenses(createMockMedicationDispense(), [
+        {
+          ...createMockMedicationDispense(),
+          id: 'same-formulation-dispense-id',
+          status: MedicationDispenseStatus.completed,
+        },
+      ]);
+      expect(screen.queryByText(/other dispenses not counted/i)).not.toBeInTheDocument();
+    });
+
+    test('do not include the dispense being edited', () => {
+      renderWithDispenses(otherFormulationDispense, [otherFormulationDispense]);
+      expect(screen.queryByText(/other dispenses not counted/i)).not.toBeInTheDocument();
+    });
   });
 
   test('should not limit the quantity when restrictTotalQuantityDispensed is disabled', () => {

@@ -1,7 +1,18 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
-import { ComboBox, Dropdown, InlineNotification, NumberInput, Stack, TextArea, Toggle } from '@carbon/react';
+import {
+  ComboBox,
+  Dropdown,
+  InlineNotification,
+  NumberInput,
+  Stack,
+  TextArea,
+  Toggle,
+  Toggletip,
+  ToggletipButton,
+  ToggletipContent,
+} from '@carbon/react';
 import { OpenmrsDatePicker, useConfig, useSession, userHasAccess, ResponsiveWrapper } from '@openmrs/esm-framework';
 import { getConceptCodingUuid, getMedicationReferenceOrCodeableConcept, getOpenMRSMedicineDrugName } from '../utils';
 import { useMedicationCodeableConcept, useMedicationFormulations } from '../medication/medication.resource';
@@ -13,6 +24,7 @@ import {
   useSubstitutionReasonValueSet,
   useSubstitutionTypeValueSet,
 } from '../medication-dispense/medication-dispense.resource';
+import { InformationFilled } from '@carbon/react/icons';
 import { PRIVILEGE_CREATE_DISPENSE_MODIFY_DETAILS } from '../constants';
 import { type Medication, type MedicationDispense } from '../types';
 import { type PharmacyConfig } from '../config-schema';
@@ -35,6 +47,11 @@ interface MedicationDispenseReviewProps {
    * Whether the prescription names a specific formulation (drug), as opposed to only the medicine (concept)
    */
   prescriptionNamesFormulation?: boolean;
+  /**
+   * Whether other dispenses on the prescription were of a different formulation or unit, and so are not included in
+   * the quantity remaining
+   */
+  hasOtherDispensesNotCounted?: boolean;
 }
 
 const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
@@ -46,6 +63,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
   quantityDispensed,
   countsTowardQuantityOrdered = true,
   prescriptionNamesFormulation = true,
+  hasOtherDispensesNotCounted = false,
 }) => {
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
@@ -56,6 +74,8 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
     quantityRemaining !== null &&
     quantityRemaining !== undefined &&
     medicationDispense.quantity?.value > quantityRemaining;
+  // the quantity remaining is shown, but leaves out earlier dispenses of a different formulation or unit
+  const quantityNotTracked = isQuantityLimited && hasOtherDispensesNotCounted;
   const session = useSession();
   const [isEditingFormulation, setIsEditingFormulation] = useState(false);
   // type of substitution question
@@ -411,7 +431,32 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                 : t('numberIsNotValid', 'Number is not valid')
             }
             label={
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>{t('quantity', 'Quantity')}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                {t('quantity', 'Quantity')}
+                {quantityNotTracked ? (
+                  <Toggletip align="bottom-start">
+                    <ToggletipButton label={t('quantityNotTracked', 'Quantity not tracked')}>
+                      <InformationFilled size={16} className={styles.quantityNotTrackedIcon} />
+                    </ToggletipButton>
+                    <ToggletipContent>
+                      <p>
+                        <strong>{t('quantityNotTracked', 'Quantity not tracked')}</strong>
+                      </p>
+                      <p>
+                        {prescriptionNamesFormulation
+                          ? t(
+                              'quantityNotTrackedDifferentFormulation',
+                              'A different formulation or unit than prescribed has been dispensed. Those dispenses are not included in the quantity remaining, so check the history before dispensing again.',
+                            )
+                          : t(
+                              'quantityNotTrackedNoFormulationPrescribed',
+                              "This prescription doesn't specify a formulation, and a specific formulation has been dispensed. Those dispenses are not included in the quantity remaining, so check the history before dispensing again.",
+                            )}
+                      </p>
+                    </ToggletipContent>
+                  </Toggletip>
+                ) : null}
+              </div>
             }
             min={0}
             max={isQuantityLimited ? quantityRemaining : undefined}

@@ -22,6 +22,7 @@ import {
 import {
   calculateIsFreeTextDosage,
   computeNewFulfillerStatusAfterDispenseEvent,
+  getDispensesNotCountedTowardQuantity,
   getDosageInstruction,
   getFulfillerStatus,
   getUuidFromReference,
@@ -273,6 +274,11 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
     medicationDispensePayload,
   );
   const prescriptionNamesFormulation = !!medicationRequestBundle?.request?.medicationReference?.reference;
+  // whether other dispenses on this prescription were of a different formulation or unit, so are not included in the
+  // quantity remaining (the dispense being edited, if any, is excluded)
+  const hasOtherDispensesNotCounted = getDispensesNotCountedTowardQuantity(medicationRequestBundle).some(
+    (dispense) => dispense.id !== medicationDispensePayload?.id,
+  );
   const isQuantityLimited =
     config.dispenseBehavior.restrictTotalQuantityDispensed &&
     countsTowardQuantityOrdered &&
@@ -373,6 +379,7 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
                   quantityDispensed={quantityDispensed}
                   countsTowardQuantityOrdered={countsTowardQuantityOrdered}
                   prescriptionNamesFormulation={prescriptionNamesFormulation}
+                  hasOtherDispensesNotCounted={hasOtherDispensesNotCounted}
                 />
                 {config.completeOrderWithThisDispense && mode === 'enter' && !medicationDispense?.id && (
                   <Checkbox

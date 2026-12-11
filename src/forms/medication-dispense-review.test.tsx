@@ -1,6 +1,7 @@
 import React from 'react';
 import { vi, describe, expect, test, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useConfig, useSession, userHasAccess } from '@openmrs/esm-framework';
 import { type MedicationDispense, MedicationDispenseStatus } from '../types';
 import MedicationDispenseReview from './medication-dispense-review.component';
@@ -189,6 +190,7 @@ describe('Medication Dispense Review Component tests', () => {
       quantityRemaining: number;
       countsTowardQuantityOrdered?: boolean;
       prescriptionNamesFormulation?: boolean;
+      hasOtherDispensesNotCounted?: boolean;
       dispense?: MedicationDispense;
     }) =>
       render(
@@ -201,6 +203,7 @@ describe('Medication Dispense Review Component tests', () => {
           quantityDispensed={0}
           countsTowardQuantityOrdered={props.countsTowardQuantityOrdered}
           prescriptionNamesFormulation={props.prescriptionNamesFormulation}
+          hasOtherDispensesNotCounted={props.hasOtherDispensesNotCounted}
         />,
       );
 
@@ -243,6 +246,29 @@ describe('Medication Dispense Review Component tests', () => {
     test('shows a notice when the prescription does not specify a formulation', () => {
       renderReview({ quantityRemaining: 20, countsTowardQuantityOrdered: false, prescriptionNamesFormulation: false });
       expect(screen.getByText(/this prescription doesn't specify a formulation/i)).toBeInTheDocument();
+    });
+
+    test('shows an info button with the not tracked message when earlier dispenses are not counted', async () => {
+      const user = userEvent.setup();
+      renderReview({ quantityRemaining: 40, hasOtherDispensesNotCounted: true });
+      expect(screen.getByText(/quantity remaining to dispense: 40/i)).toBeInTheDocument();
+
+      const infoButton = screen.getByRole('button', { name: /quantity not tracked/i });
+      expect(infoButton).toHaveAttribute('aria-expanded', 'false');
+      await user.click(infoButton);
+      expect(infoButton).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText(/those dispenses are not included in the quantity remaining/i)).toBeInTheDocument();
+    });
+
+    test('shows no info button when all earlier dispenses are counted', () => {
+      renderReview({ quantityRemaining: 40 });
+      expect(screen.queryByRole('button', { name: /quantity not tracked/i })).not.toBeInTheDocument();
+    });
+
+    test('shows no info button when this dispense is a different formulation', () => {
+      renderReview({ quantityRemaining: 40, countsTowardQuantityOrdered: false, hasOtherDispensesNotCounted: true });
+      expect(screen.getByText(/quantity not checked/i)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /quantity not tracked/i })).not.toBeInTheDocument();
     });
   });
 });
