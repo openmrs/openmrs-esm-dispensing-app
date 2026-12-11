@@ -66,7 +66,6 @@
   "noAllergyDetailsFound": "Aucune information sur les allergies",
   "noPrescriptionsToDisplay": "Aucune ordonnance à afficher",
   "noRefills": "Pas de renouvellement",
-  "numberIsNotValid": "Le numéro n’est pas valide",
   "ordered": "Commandé",
   "orders": "Prescriptions",
   "ordersForHomeDelivery": "Prescriptions pour livraison à domicile",
@@ -94,6 +93,7 @@
   "reasonForClose": "Raison de l'arrêt",
   "reasonForPause": "Raison de l’interruption",
   "refills": "Renouvellements",
+  "required": "Obligatoire",
   "route": "Route",
   "search": "Rechercher",
   "searchByPatientIdOrName": "Rechercher par identifiant ou nom",
@@ -112,5 +112,6 @@
   "tabList": "Liste des onglets",
   "today": "Aujourd’hui",
   "updateStatusFailed": "Échec de mise à jour du statut",
+  "valueOutOfRange": "Valeur hors limites",
   "view": "Aperçu"
 }
