@@ -285,7 +285,7 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
     return (
       medicationDispensePayload.performer &&
       medicationDispensePayload.performer[0]?.actor.reference &&
-      medicationDispensePayload.quantity?.value &&
+      medicationDispensePayload.quantity?.value > 0 &&
       (!quantityRemaining || medicationDispensePayload?.quantity?.value <= quantityRemaining) &&
       medicationDispensePayload.quantity?.code &&
       ((allCodedDosage && !isFreeTextDosage) ||

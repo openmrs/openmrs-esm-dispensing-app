@@ -410,3 +410,44 @@ describe('DispenseForm - Complete Order Checkbox Auto-Default', () => {
     expect(mockSaveMedicationDispense).toHaveBeenCalled();
   });
 });
+
+describe('DispenseForm - Quantity and dose validation', () => {
+  const renderWith = (medicationDispense: MedicationDispense) =>
+    render(
+      <DispenseForm
+        {...mockWorkspaceProps}
+        workspaceProps={{
+          medicationDispense,
+          medicationRequestBundle: createMockMedicationRequestBundle(0),
+          mode: 'enter',
+          patientUuid: 'patient-uuid',
+          encounterUuid: 'encounter-uuid',
+          quantityRemaining: 30,
+          quantityDispensed: 0,
+        }}
+        closeWorkspace={mockCloseWorkspace}
+      />,
+    );
+
+  test.each([0, -1])('disables dispensing when the quantity is %d', (value) => {
+    const medicationDispense = createMockMedicationDispense();
+    medicationDispense.quantity.value = value;
+    renderWith(medicationDispense);
+
+    expect(screen.getByRole('button', { name: /dispense prescription/i })).toBeDisabled();
+  });
+
+  test.each([0, -1])('disables dispensing when the dose is %d', (value) => {
+    const medicationDispense = createMockMedicationDispense();
+    medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value = value;
+    renderWith(medicationDispense);
+
+    expect(screen.getByRole('button', { name: /dispense prescription/i })).toBeDisabled();
+  });
+
+  test('enables dispensing when quantity and dose are greater than 0', () => {
+    renderWith(createMockMedicationDispense());
+
+    expect(screen.getByRole('button', { name: /dispense prescription/i })).toBeEnabled();
+  });
+});
