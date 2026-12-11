@@ -1,7 +1,9 @@
 /* eslint-disable testing-library/no-node-access --
    react-to-print prints from an iframe outside the rendered tree, so these tests read that iframe's DOM directly */
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import i18next from 'i18next';
+import { initReactI18next } from 'react-i18next';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useSession } from '@openmrs/esm-framework';
@@ -76,6 +78,12 @@ function latestPrintOptions() {
 }
 
 describe('PrescriptionPrintPreviewModal', () => {
+  beforeAll(async () => {
+    // real i18next, so that pluralised keys such as the duration resolve to their English defaults
+    window.i18next = i18next;
+    await i18next.use(initReactI18next).init({ lng: 'en', resources: {} });
+  });
+
   beforeEach(() => {
     mockUsePrescriptionDetails.mockReturnValue({
       medicationRequestBundles: bundles,
@@ -139,6 +147,9 @@ describe('PrescriptionPrintPreviewModal', () => {
     expect(printedText).toContain('Aspirin 81mg');
     expect(printedText).toContain('Paracetamol 500mg');
     expect(printedText).toContain('Take after meals');
+    // The duration is printed in words, not as the raw FHIR unit code
+    expect(printedText).toContain('for 5 days');
+    expect(printedText).not.toMatch(/for 5 d(?!ays)/);
     expect(printedText).toContain('Prescribed By: Dr Super User');
     expect(printedText).toContain('Outpatient Clinic');
     // The selector checkboxes and modal chrome are not part of the printout
