@@ -187,6 +187,30 @@ const StatefulReview = () => {
 };
 
 describe('Medication Dispense Review Component tests', () => {
+  test('shows the quantity on the prescription, not the pre-filled remainder, as the quantity prescribed', () => {
+    mockUseConfig.mockReturnValue({
+      dispenseBehavior: { allowModifyingPrescription: false, restrictTotalQuantityDispensed: true },
+      valueSets: { substitutionType: { uuid: '123' }, substitutionReason: { uuid: 'abc' } },
+    });
+    render(
+      <MedicationDispenseReview
+        medicationDispense={{ ...medicationDispense, quantity: { ...medicationDispense.quantity, value: 3 } }}
+        updateMedicationDispense={vi.fn()}
+        isFreeTextDosage={false}
+        setIsFreeTextDosage={() => {}}
+        quantityRemaining={3}
+        quantityDispensed={2}
+        quantityPrescribed={5}
+      />,
+    );
+
+    const summaryLine = (text: string) =>
+      screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === text);
+    expect(summaryLine('Quantity Prescribed: 5')).toBeInTheDocument();
+    expect(summaryLine('Quantity Dispensed: 2')).toBeInTheDocument();
+    expect(summaryLine('Quantity Remaining to Dispense: 3')).toBeInTheDocument();
+  });
+
   test('component should render medication dispense review', () => {
     const mockUpdate = vi.fn();
     render(
