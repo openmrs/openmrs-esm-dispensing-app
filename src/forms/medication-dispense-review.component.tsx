@@ -1,7 +1,18 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
-import { ComboBox, Dropdown, NumberInput, Stack, TextArea, Toggle } from '@carbon/react';
+import {
+  ComboBox,
+  Dropdown,
+  InlineNotification,
+  NumberInput,
+  Stack,
+  TextArea,
+  Toggle,
+  Toggletip,
+  ToggletipButton,
+  ToggletipContent,
+} from '@carbon/react';
 import { OpenmrsDatePicker, useConfig, useSession, userHasAccess, ResponsiveWrapper } from '@openmrs/esm-framework';
 import { getConceptCodingUuid, getMedicationReferenceOrCodeableConcept, getOpenMRSMedicineDrugName } from '../utils';
 import { useMedicationCodeableConcept, useMedicationFormulations } from '../medication/medication.resource';
@@ -13,6 +24,7 @@ import {
   useSubstitutionReasonValueSet,
   useSubstitutionTypeValueSet,
 } from '../medication-dispense/medication-dispense.resource';
+import { InformationFilled } from '@carbon/react/icons';
 import { PRIVILEGE_CREATE_DISPENSE_MODIFY_DETAILS } from '../constants';
 import { type Medication, type MedicationDispense } from '../types';
 import { type PharmacyConfig } from '../config-schema';
@@ -26,6 +38,20 @@ interface MedicationDispenseReviewProps {
   setIsFreeTextDosage: (isFreeTextDosage: boolean) => void;
   quantityRemaining: number;
   quantityDispensed: number;
+  /**
+   * Whether this dispense counts toward the quantity ordered (same formulation and unit as the prescription).
+   * When restrictTotalQuantityDispensed is enabled, the quantity is only limited if this is true.
+   */
+  countsTowardQuantityOrdered?: boolean;
+  /**
+   * Whether the prescription names a specific formulation (drug), as opposed to only the medicine (concept)
+   */
+  prescriptionNamesFormulation?: boolean;
+  /**
+   * Whether other dispenses on the prescription were of a different formulation or unit, and so are not included in
+   * the quantity remaining
+   */
+  hasOtherDispensesNotCounted?: boolean;
 }
 
 // An empty field must stay empty: storing 0 would make the controlled input show "0" and prefix what is typed next
@@ -39,9 +65,22 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
   setIsFreeTextDosage,
   quantityRemaining,
   quantityDispensed,
+  countsTowardQuantityOrdered = true,
+  prescriptionNamesFormulation = true,
+  hasOtherDispensesNotCounted = false,
 }) => {
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
+  const restrictTotalQuantityDispensed = config.dispenseBehavior.restrictTotalQuantityDispensed;
+  // the quantity is only limited when there is a quantity remaining to check against (none if no quantity was ordered)
+  const isQuantityLimited =
+    restrictTotalQuantityDispensed &&
+    countsTowardQuantityOrdered &&
+    quantityRemaining !== null &&
+    quantityRemaining !== undefined;
+  const exceedsQuantityRemaining = isQuantityLimited && medicationDispense.quantity?.value > quantityRemaining;
+  // the quantity remaining is shown, but leaves out earlier dispenses of a different formulation or unit
+  const quantityNotTracked = isQuantityLimited && hasOtherDispensesNotCounted;
   const session = useSession();
   const [isEditingFormulation, setIsEditingFormulation] = useState(false);
   // type of substitution question
@@ -334,18 +373,49 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
             </ResponsiveWrapper>
           </div>
         )}
-        {config.dispenseBehavior.restrictTotalQuantityDispensed ? (
+        {restrictTotalQuantityDispensed && !countsTowardQuantityOrdered ? (
+          <InlineNotification
+            kind="info"
+            lowContrast
+            hideCloseButton
+            title={t('quantityNotChecked', 'Quantity not checked')}
+            subtitle={[
+              prescriptionNamesFormulation
+                ? t(
+                    'quantityNotCheckedDifferentFormulation',
+                    "You're dispensing a different formulation or unit than was prescribed, so the quantity isn't checked against the prescription and won't count toward the quantity remaining.",
+                  )
+                : t(
+                    'quantityNotCheckedNoFormulationPrescribed',
+                    "This prescription doesn't specify a formulation, so the quantity of a specific formulation isn't checked against the prescription and won't count toward the quantity remaining.",
+                  ),
+              config.completeOrderWithThisDispense && !medicationDispense.id
+                ? t(
+                    'quantityNotCheckedCompleteOrderHint',
+                    "Tick 'Complete order with this dispense' if this fills the prescription.",
+                  )
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          />
+        ) : null}
+        {restrictTotalQuantityDispensed ? (
           <ResponsiveWrapper>
             <div>
               <p className={styles.quantitySummary}>
                 {t('quantityPrescribed', 'Quantity Prescribed')}: {quantityPrescribed}
               </p>
-              <p className={styles.quantitySummary}>
-                {t('quantityDispensed', 'Quantity Dispensed')}: {quantityDispensed}
-              </p>
-              <p className={styles.quantitySummary}>
-                {t('quantityRemaining', 'Quantity Remaining to Dispense')}: {quantityRemaining}
-              </p>
+              {countsTowardQuantityOrdered && quantityRemaining !== null && quantityRemaining !== undefined ? (
+                <>
+                  <p className={styles.quantitySummary}>
+                    {t('quantityDispensed', 'Quantity Dispensed')}: {quantityDispensed}
+                  </p>
+                  <p className={styles.quantitySummary}>
+                    {t('quantityRemaining', 'Quantity Remaining to Dispense')}: {quantityRemaining}
+                  </p>
+                </>
+              ) : null}
             </div>
           </ResponsiveWrapper>
         ) : null}
@@ -361,13 +431,44 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
             invalidText={
               medicationDispense.quantity.value == null
                 ? t('required', 'Required')
-                : t('valueOutOfRange', 'Value out of range')
+                : exceedsQuantityRemaining
+                  ? t('quantityExceedsRemaining', {
+                      defaultValue:
+                        'Dispensed quantity cannot exceed the quantity remaining to dispense ({{quantityRemaining}}). Please enter a quantity equal to or less than the remaining amount.',
+                      quantityRemaining,
+                    })
+                  : t('valueOutOfRange', 'Value out of range')
             }
             label={
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>{t('quantity', 'Quantity')}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                {t('quantity', 'Quantity')}
+                {quantityNotTracked ? (
+                  <Toggletip align="bottom-start">
+                    <ToggletipButton label={t('quantityNotTracked', 'Quantity not tracked')}>
+                      <InformationFilled size={16} className={styles.quantityNotTrackedIcon} />
+                    </ToggletipButton>
+                    <ToggletipContent>
+                      <p>
+                        <strong>{t('quantityNotTracked', 'Quantity not tracked')}</strong>
+                      </p>
+                      <p>
+                        {prescriptionNamesFormulation
+                          ? t(
+                              'quantityNotTrackedDifferentFormulation',
+                              'A different formulation or unit than prescribed has been dispensed. Those dispenses are not included in the quantity remaining, so check the history before dispensing again.',
+                            )
+                          : t(
+                              'quantityNotTrackedNoFormulationPrescribed',
+                              "This prescription doesn't specify a formulation, and a specific formulation has been dispensed. Those dispenses are not included in the quantity remaining, so check the history before dispensing again.",
+                            )}
+                      </p>
+                    </ToggletipContent>
+                  </Toggletip>
+                ) : null}
+              </div>
             }
             min={0}
-            max={config.dispenseBehavior.restrictTotalQuantityDispensed ? quantityRemaining : undefined}
+            max={isQuantityLimited ? quantityRemaining : undefined}
             onChange={(event, state) => {
               updateMedicationDispense({
                 quantity: {
