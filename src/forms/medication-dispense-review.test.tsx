@@ -232,7 +232,7 @@ describe('Medication Dispense Review Component tests', () => {
     expect(doseInput).toHaveValue(2);
     expect(screen.queryByText('Required')).not.toBeInTheDocument();
   });
-  test('a negative dose shows that the value is out of range', async () => {
+  test('a negative dose shows that it must be greater than 0', async () => {
     const user = userEvent.setup();
     mockUseConfig.mockReturnValue({
       dispenseBehavior: { allowModifyingPrescription: true, restrictTotalQuantityDispensed: false },
@@ -243,8 +243,17 @@ describe('Medication Dispense Review Component tests', () => {
     const doseInput = screen.getByRole('spinbutton', { name: /dose/i });
     await user.clear(doseInput);
     await user.type(doseInput, '-1');
-    expect(screen.getByText('Value out of range')).toBeInTheDocument();
+    expect(screen.getByText('Must be greater than 0')).toBeInTheDocument();
     expect(screen.queryByText('Required')).not.toBeInTheDocument();
+  });
+  test('a zero quantity shows that it must be greater than 0', async () => {
+    const user = userEvent.setup();
+    render(<StatefulReview />);
+
+    const quantityInput = screen.getByRole('spinbutton', { name: /quantity/i });
+    await user.clear(quantityInput);
+    await user.type(quantityInput, '0');
+    expect(screen.getByText('Must be greater than 0')).toBeInTheDocument();
   });
   test('changing the formulation leaves quantity and dose empty, not 0', async () => {
     const user = userEvent.setup();

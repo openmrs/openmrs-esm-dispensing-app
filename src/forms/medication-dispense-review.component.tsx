@@ -353,7 +353,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
         <div className={styles.dispenseDetailsContainer}>
           <NumberInput
             allowEmpty={true}
-            invalid={medicationDispense.quantity.value == null}
+            invalid={!(medicationDispense.quantity.value > 0)}
             value={medicationDispense.quantity.value ?? ''}
             disabled={!userCanModify}
             hideSteppers={true}
@@ -361,7 +361,9 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
             invalidText={
               medicationDispense.quantity.value == null
                 ? t('required', 'Required')
-                : t('valueOutOfRange', 'Value out of range')
+                : medicationDispense.quantity.value <= 0
+                  ? t('mustBeGreaterThanZero', 'Must be greater than 0')
+                  : t('valueOutOfRange', 'Value out of range')
             }
             label={
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>{t('quantity', 'Quantity')}</div>
@@ -468,14 +470,16 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
             <div className={styles.dispenseDetailsContainer}>
               <NumberInput
                 allowEmpty={true}
-                invalid={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value == null}
+                invalid={!(medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value > 0)}
                 disabled={!userCanModify || !allowEditing}
                 hideSteppers={true}
                 id="dosingQuantity"
                 invalidText={
                   medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value == null
                     ? t('required', 'Required')
-                    : t('valueOutOfRange', 'Value out of range')
+                    : medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value <= 0
+                      ? t('mustBeGreaterThanZero', 'Must be greater than 0')
+                      : t('valueOutOfRange', 'Value out of range')
                 }
                 min={0}
                 label={t('dose', 'Dose')}
