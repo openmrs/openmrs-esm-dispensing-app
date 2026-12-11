@@ -54,6 +54,10 @@ interface MedicationDispenseReviewProps {
   hasOtherDispensesNotCounted?: boolean;
 }
 
+// An empty field must stay empty: storing 0 would make the controlled input show "0" and prefix what is typed next
+const parseNumberInputValue = (value: number | string): number | undefined =>
+  value === '' || value == null ? undefined : parseFloat(value.toString());
+
 const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
   medicationDispense,
   updateMedicationDispense,
@@ -274,7 +278,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                       },
                       quantity: {
                         ...medicationDispense.quantity,
-                        value: 0,
+                        value: undefined,
                       },
                       ...(isFreeTextDosage
                         ? {}
@@ -287,7 +291,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                                     ...medicationDispense.dosageInstruction[0].doseAndRate[0],
                                     doseQuantity: {
                                       ...medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity,
-                                      value: 0,
+                                      value: undefined,
                                     },
                                   },
                                 ],
@@ -418,17 +422,20 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
         <div className={styles.dispenseDetailsContainer}>
           <NumberInput
             allowEmpty={true}
-            value={medicationDispense.quantity.value}
+            invalid={medicationDispense.quantity.value == null}
+            value={medicationDispense.quantity.value ?? ''}
             disabled={!userCanModify}
             hideSteppers={true}
             id="quantity"
             invalidText={
-              exceedsQuantityRemaining
-                ? t(
-                    'quantityExceedsPrescribed',
-                    'Dispensed quantity cannot exceed the quantity prescribed by the prescriber. Please enter a quantity equal to or less than the prescribed amount.',
-                  )
-                : t('numberIsNotValid', 'Number is not valid')
+              medicationDispense.quantity.value == null
+                ? t('required', 'Required')
+                : exceedsQuantityRemaining
+                  ? t(
+                      'quantityExceedsPrescribed',
+                      'Dispensed quantity cannot exceed the quantity prescribed by the prescriber. Please enter a quantity equal to or less than the prescribed amount.',
+                    )
+                  : t('valueOutOfRange', 'Value out of range')
             }
             label={
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -464,7 +471,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
               updateMedicationDispense({
                 quantity: {
                   ...medicationDispense.quantity,
-                  value: state.value ? parseFloat(state.value.toString()) : 0,
+                  value: parseNumberInputValue(state.value),
                 },
               });
             }}
@@ -559,14 +566,19 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
           <>
             <div className={styles.dispenseDetailsContainer}>
               <NumberInput
-                allowEmpty={false}
+                allowEmpty={true}
+                invalid={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value == null}
                 disabled={!userCanModify || !allowEditing}
                 hideSteppers={true}
                 id="dosingQuantity"
-                invalidText={t('numberIsNotValid', 'Number is not valid')}
+                invalidText={
+                  medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value == null
+                    ? t('required', 'Required')
+                    : t('valueOutOfRange', 'Value out of range')
+                }
                 min={0}
                 label={t('dose', 'Dose')}
-                value={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value}
+                value={medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.value ?? ''}
                 onChange={(event, state) => {
                   updateMedicationDispense({
                     dosageInstruction: [
@@ -577,7 +589,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
                             ...medicationDispense.dosageInstruction[0].doseAndRate[0],
                             doseQuantity: {
                               ...medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity,
-                              value: state.value ? parseFloat(state.value.toString()) : 0,
+                              value: parseNumberInputValue(state.value),
                             },
                           },
                         ],

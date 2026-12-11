@@ -1,12 +1,23 @@
-import React from 'react';
-import { vi, describe, expect, test, beforeEach } from 'vitest';
+import React, { useState } from 'react';
+import { vi, describe, test, beforeEach, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useConfig, useSession, userHasAccess } from '@openmrs/esm-framework';
+import { useConfig, userHasAccess, useSession } from '@openmrs/esm-framework';
 import { type MedicationDispense, MedicationDispenseStatus } from '../types';
 import MedicationDispenseReview from './medication-dispense-review.component';
 import { useProviders } from '../medication-dispense/medication-dispense.resource';
 import type * as MedicationDispenseResource from '../medication-dispense/medication-dispense.resource';
+import { useMedicationFormulations } from '../medication/medication.resource';
+import type * as MedicationResource from '../medication/medication.resource';
+import { OPENMRS_FHIR_EXT_MEDICINE } from '../constants';
+
+vi.mock('../medication/medication.resource', async (importOriginal) => {
+  const actual = await importOriginal<typeof MedicationResource>();
+  return {
+    ...actual,
+    useMedicationFormulations: vi.fn().mockReturnValue({}),
+  };
+});
 
 vi.mock('../medication-dispense/medication-dispense.resource', async (importOriginal) => {
   const actual = await importOriginal<typeof MedicationDispenseResource>();
@@ -20,6 +31,19 @@ const mockUseConfig = vi.mocked(useConfig);
 const mockUseProviders = vi.mocked(useProviders);
 const mockUseSession = vi.mocked(useSession);
 const mockUserHasAccess = vi.mocked(userHasAccess);
+const mockUseMedicationFormulations = vi.mocked(useMedicationFormulations);
+
+const formulation = (id: string, drugName: string) =>
+  ({
+    resourceType: 'Medication',
+    id,
+    extension: [
+      {
+        url: OPENMRS_FHIR_EXT_MEDICINE,
+        extension: [{ url: OPENMRS_FHIR_EXT_MEDICINE + '#drugName', valueString: drugName }],
+      },
+    ],
+  }) as any;
 
 beforeEach(() => {
   mockUseConfig.mockReturnValue({
@@ -34,11 +58,13 @@ beforeEach(() => {
   });
   mockUseProviders.mockReturnValue([]);
   mockUseSession.mockReturnValue({
+    user: { uuid: 'user-uuid-123' },
     currentProvider: {
       uuid: 'user-uuid-123',
       identifier: 'user-identifier-123',
     },
   } as any);
+  mockUserHasAccess.mockReturnValue(true);
 });
 
 const medicationDispense: MedicationDispense = {
@@ -144,6 +170,20 @@ const medicationDispense: MedicationDispense = {
   substitution: {
     wasSubstituted: false,
   },
+};
+
+const StatefulReview = () => {
+  const [dispense, setDispense] = useState<MedicationDispense>(medicationDispense);
+  return (
+    <MedicationDispenseReview
+      medicationDispense={dispense}
+      updateMedicationDispense={(updates) => setDispense((current) => ({ ...current, ...updates }))}
+      isFreeTextDosage={false}
+      setIsFreeTextDosage={() => {}}
+      quantityRemaining={90}
+      quantityDispensed={0}
+    />
+  );
 };
 
 describe('Medication Dispense Review Component tests', () => {
@@ -270,5 +310,71 @@ describe('Medication Dispense Review Component tests', () => {
       expect(screen.getByText(/quantity not checked/i)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /quantity not tracked/i })).not.toBeInTheDocument();
     });
+  });
+
+  test('clearing the quantity and typing a new one does not keep a leading zero', async () => {
+    const user = userEvent.setup();
+    render(<StatefulReview />);
+
+    const quantityInput = screen.getByRole('spinbutton', { name: /quantity/i });
+    await user.clear(quantityInput);
+    expect(quantityInput).toHaveValue(null);
+    expect(screen.getByText('Required')).toBeInTheDocument();
+
+    await user.type(quantityInput, '90');
+    expect(quantityInput).toHaveValue(90);
+    expect(screen.queryByText('Required')).not.toBeInTheDocument();
+  });
+  test('clearing the dose and typing a new one does not keep a leading zero', async () => {
+    const user = userEvent.setup();
+    mockUseConfig.mockReturnValue({
+      dispenseBehavior: { allowModifyingPrescription: true, restrictTotalQuantityDispensed: false },
+      valueSets: { substitutionType: { uuid: '123' }, substitutionReason: { uuid: 'abc' } },
+    });
+    render(<StatefulReview />);
+
+    const doseInput = screen.getByRole('spinbutton', { name: /dose/i });
+    await user.clear(doseInput);
+    expect(doseInput).toHaveValue(null);
+    expect(screen.getByText('Required')).toBeInTheDocument();
+
+    await user.type(doseInput, '2');
+    expect(doseInput).toHaveValue(2);
+    expect(screen.queryByText('Required')).not.toBeInTheDocument();
+  });
+  test('a negative dose shows that the value is out of range', async () => {
+    const user = userEvent.setup();
+    mockUseConfig.mockReturnValue({
+      dispenseBehavior: { allowModifyingPrescription: true, restrictTotalQuantityDispensed: false },
+      valueSets: { substitutionType: { uuid: '123' }, substitutionReason: { uuid: 'abc' } },
+    });
+    render(<StatefulReview />);
+
+    const doseInput = screen.getByRole('spinbutton', { name: /dose/i });
+    await user.clear(doseInput);
+    await user.type(doseInput, '-1');
+    expect(screen.getByText('Value out of range')).toBeInTheDocument();
+    expect(screen.queryByText('Required')).not.toBeInTheDocument();
+  });
+  test('changing the formulation leaves quantity and dose empty, not 0', async () => {
+    const user = userEvent.setup();
+    mockUseConfig.mockReturnValue({
+      dispenseBehavior: { allowModifyingPrescription: true, restrictTotalQuantityDispensed: false },
+      valueSets: { substitutionType: { uuid: '123' }, substitutionReason: { uuid: 'abc' } },
+    });
+    mockUseMedicationFormulations.mockReturnValue({
+      medicationFormulations: [
+        formulation('78f96684-dfbe-11e9-8a34-2a2ae2dbcce4', 'Lamivudine 10mg/mL'),
+        formulation('other-formulation-uuid', 'Lamivudine 150mg tablet'),
+      ],
+    });
+    render(<StatefulReview />);
+
+    await user.click(screen.getByRole('button', { name: /edit formulation/i }));
+    await user.click(screen.getByRole('combobox', { name: /medication formulation/i }));
+    await user.click(screen.getByRole('option', { name: 'Lamivudine 150mg tablet' }));
+
+    expect(screen.getByRole('spinbutton', { name: /quantity/i })).toHaveValue(null);
+    expect(screen.getByRole('spinbutton', { name: /dose/i })).toHaveValue(null);
   });
 });
