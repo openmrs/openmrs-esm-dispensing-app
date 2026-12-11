@@ -54,6 +54,7 @@
     {
       "name": "dispensing-dashboard-link",
       "component": "dispensingDashboardLink",
+      "slot": "homepage-dashboard-slot",
       "meta": {
         "name": "dispensing",
         "slot": "dispensing-dashboard-slot",
