@@ -28,8 +28,7 @@ import {
 type ScopedMutator = ReturnType<typeof useSWRConfig>['mutate'];
 
 const unitsDontMatchErrorMessage =
-  "Misconfiguration, please contact your System Administrator:  Can't calculate quantity dispensed if units don't match. Likely issue: allowModifyingPrescription and restrictTotalQuantityDispensed configuration parameters both set to true. " +
-  'Either set restrictTotalQuantityDispensed to false or set allowModifyingPrescription to false. If you have previously entered dispense events that modified prescriptions, you will likely need to clean up or remove that data before setting restrictTotalQuantityDispensed to true.';
+  "Can't calculate total quantity dispensed because the dispenses use different quantity units. Only dispenses in the same unit can be added together.";
 
 /**
  * Computes the fulfiller status for a bundle
@@ -43,9 +42,13 @@ export function computeFulfillerStatus(
   restrictTotalQuantityDispensed: boolean,
   isDeleteOfCompletedDispense: boolean = false,
 ): MedicationRequestFulfillerStatus {
-  if (restrictTotalQuantityDispensed && computeQuantityRemaining(medicationRequestBundle) <= 0) {
+  if (restrictTotalQuantityDispensed) {
+    const quantityRemaining = computeQuantityRemaining(medicationRequestBundle);
     // if we set to restrict total quantity dispenses and quantity remaining less than 0, set status to completed
-    return MedicationRequestFulfillerStatus.completed;
+    // (a request with no quantity ordered is completed by any dispense, as before quantity remaining could be null)
+    if (quantityRemaining === null || quantityRemaining <= 0) {
+      return MedicationRequestFulfillerStatus.completed;
+    }
   }
 
   // otherwise, set based on most recent dispense status as follows
@@ -65,7 +68,13 @@ export function computeFulfillerStatus(
   // if we are in 'restrictTotalQuantityDispense' mode, skip, just clear out the "completed" since our calculation above did not flag it as completed
   // otherwise, if the most recent dispense was completed, set the fulfiller status to completed *if* the current request status is completed *and* this is not a delete of completed dispense
   // the idea here is that entering/editing a dispense event without providing further info should not change the status of the overall order, but a delete of completed dispense should always remove any completed status on the overall order
-  if (!restrictTotalQuantityDispensed && mostRecentMedicationDispenseStatus === MedicationDispenseStatus.completed) {
+  // in 'restrictTotalQuantityDispensed' mode, the exception is a request with dispenses of a different formulation or
+  // unit: those don't count toward the quantity, so such a request is completed by hand ("Complete order with this
+  // dispense"), and editing a dispense should not reopen it
+  if (
+    mostRecentMedicationDispenseStatus === MedicationDispenseStatus.completed &&
+    (!restrictTotalQuantityDispensed || getDispensesNotCountedTowardQuantity(medicationRequestBundle).length > 0)
+  ) {
     return medicationRequestBundle.request.status === MedicationRequestStatus.completed && !isDeleteOfCompletedDispense
       ? MedicationRequestFulfillerStatus.completed
       : null;
@@ -272,16 +281,94 @@ export function computePrescriptionStatusMessageCode(
   return null;
 }
 
+/**
+ * Whether a dispense counts toward the quantity ordered on its medication request (used when
+ * "dispenseBehavior.restrictTotalQuantityDispensed" is enabled).
+ *
+ * A dispense counts only if it is for the same medication as the request, and in the same quantity unit:
+ * - if the request or the dispense names a specific drug (formulation), both must name the same drug
+ * - otherwise (the request names only the medicine concept), both must reference the same concept
+ * - if either the request or the dispense has no quantity unit, the unit is not compared (consistent with getQuantityUnitsMatch)
+ *
+ * Dispenses of a different formulation, or in a different unit, cannot be meaningfully added to the quantity ordered,
+ * so they do not count toward it.
+ *
+ * @param medicationRequest
+ * @param medicationDispense
+ */
+export function isDispenseCountedTowardQuantity(
+  medicationRequest: MedicationRequest,
+  medicationDispense: MedicationDispense,
+): boolean {
+  if (!medicationRequest || !medicationDispense) {
+    return false;
+  }
+
+  const requestDrug = medicationRequest.medicationReference?.reference || null;
+  const dispenseDrug = medicationDispense.medicationReference?.reference || null;
+  let sameMedication: boolean;
+  if (requestDrug || dispenseDrug) {
+    sameMedication = requestDrug === dispenseDrug;
+  } else {
+    const requestConcept = getConceptCodingUuid(medicationRequest.medicationCodeableConcept?.coding);
+    const dispenseConcept = getConceptCodingUuid(medicationDispense.medicationCodeableConcept?.coding);
+    sameMedication = !requestConcept || !dispenseConcept || requestConcept === dispenseConcept;
+  }
+
+  const requestUnit = getQuantity(medicationRequest)?.code;
+  const dispenseUnit = getQuantity(medicationDispense)?.code;
+  const sameUnit = !requestUnit || !dispenseUnit || requestUnit === dispenseUnit;
+
+  return sameMedication && sameUnit;
+}
+
+/**
+ * Returns the dispenses in the bundle that count toward the quantity ordered (see isDispenseCountedTowardQuantity)
+ * @param medicationRequestBundle
+ */
+export function getDispensesCountedTowardQuantity(
+  medicationRequestBundle: MedicationRequestBundle,
+): Array<MedicationDispense> {
+  return (
+    medicationRequestBundle?.dispenses?.filter((dispense) =>
+      isDispenseCountedTowardQuantity(medicationRequestBundle.request, dispense),
+    ) ?? []
+  );
+}
+
+/**
+ * Returns the completed dispenses in the bundle that do *not* count toward the quantity ordered, because they are for
+ * a different formulation or unit than the request (see isDispenseCountedTowardQuantity)
+ * @param medicationRequestBundle
+ */
+export function getDispensesNotCountedTowardQuantity(
+  medicationRequestBundle: MedicationRequestBundle,
+): Array<MedicationDispense> {
+  return (
+    medicationRequestBundle?.dispenses?.filter(
+      (dispense) =>
+        dispense.status === MedicationDispenseStatus.completed &&
+        !isDispenseCountedTowardQuantity(medicationRequestBundle.request, dispense),
+    ) ?? []
+  );
+}
+
+/**
+ * Computes the quantity remaining to dispense on a request: the total quantity ordered (including refills) minus the
+ * quantity dispensed. Only dispenses of the same medication and unit as the request are subtracted
+ * (see isDispenseCountedTowardQuantity). Returns null if the request has no quantity ordered.
+ *
+ * @param medicationRequestBundle
+ */
 export function computeQuantityRemaining(medicationRequestBundle: MedicationRequestBundle): number {
   if (medicationRequestBundle) {
-    // hard protect against quantity type mistmatch
-    if (!getQuantityUnitsMatch([medicationRequestBundle.request, ...medicationRequestBundle.dispenses])) {
-      throw new Error(unitsDontMatchErrorMessage);
+    const totalQuantityOrdered = computeTotalQuantityOrdered(medicationRequestBundle.request);
+    if (totalQuantityOrdered === null) {
+      // no quantity ordered, so there is no quantity remaining to track
+      return null;
     }
-
     return (
-      computeTotalQuantityOrdered(medicationRequestBundle.request) -
-      computeTotalQuantityDispensed(medicationRequestBundle.dispenses)
+      totalQuantityOrdered - computeTotalQuantityDispensed(getDispensesCountedTowardQuantity(medicationRequestBundle))
     );
   }
   return 0;

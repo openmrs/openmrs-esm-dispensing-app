@@ -202,6 +202,120 @@ describe('Medication Dispense Review Component tests', () => {
 
     // TODO test expected views and various interactions
   });
+
+  describe('with restrictTotalQuantityDispensed enabled', () => {
+    beforeEach(() => {
+      mockUseConfig.mockReturnValue({
+        dispenseBehavior: {
+          allowModifyingPrescription: true,
+          restrictTotalQuantityDispensed: true,
+        },
+        completeOrderWithThisDispense: true,
+        valueSets: {
+          substitutionType: { uuid: '123' },
+          substitutionReason: { uuid: 'abc' },
+        },
+      });
+      mockUseSession.mockReturnValue({
+        user: { uuid: 'user-uuid-123' },
+        currentProvider: {
+          uuid: 'user-uuid-123',
+          identifier: 'user-identifier-123',
+        },
+      } as any);
+      mockUserHasAccess.mockReturnValue(true);
+    });
+
+    const renderReview = (props: {
+      quantityRemaining: number | null;
+      countsTowardQuantityOrdered?: boolean;
+      prescriptionNamesFormulation?: boolean;
+      hasOtherDispensesNotCounted?: boolean;
+      dispense?: MedicationDispense;
+    }) =>
+      render(
+        <MedicationDispenseReview
+          medicationDispense={props.dispense ?? medicationDispense}
+          updateMedicationDispense={vi.fn()}
+          isFreeTextDosage={false}
+          setIsFreeTextDosage={() => {}}
+          quantityRemaining={props.quantityRemaining}
+          quantityDispensed={0}
+          countsTowardQuantityOrdered={props.countsTowardQuantityOrdered}
+          prescriptionNamesFormulation={props.prescriptionNamesFormulation}
+          hasOtherDispensesNotCounted={props.hasOtherDispensesNotCounted}
+        />,
+      );
+
+    test('shows the quantity remaining for the prescribed formulation', () => {
+      renderReview({ quantityRemaining: 40 });
+      expect(screen.getByText(/quantity remaining to dispense: 40/i)).toBeInTheDocument();
+      expect(screen.queryByText(/cannot exceed the quantity remaining/i)).not.toBeInTheDocument();
+    });
+
+    test('explains the error when the quantity is more than the quantity remaining', () => {
+      renderReview({ quantityRemaining: 20 });
+      // the test translation mock doesn't interpolate, so only the fixed text is checked
+      expect(screen.getByText(/cannot exceed the quantity remaining to dispense/i)).toBeInTheDocument();
+    });
+
+    test('shows a notice and no limit when a different formulation or unit is dispensed', () => {
+      renderReview({ quantityRemaining: 20, countsTowardQuantityOrdered: false });
+      expect(screen.getByText(/quantity not checked/i)).toBeInTheDocument();
+      expect(screen.getByText(/different formulation or unit than was prescribed/i)).toBeInTheDocument();
+      expect(screen.queryByText(/quantity remaining to dispense/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/cannot exceed the quantity remaining/i)).not.toBeInTheDocument();
+    });
+
+    test('mentions the complete order checkbox for a new dispense only', () => {
+      const { unmount } = renderReview({
+        quantityRemaining: 20,
+        countsTowardQuantityOrdered: false,
+        dispense: { ...medicationDispense, id: undefined },
+      });
+      expect(screen.getByText(/tick 'complete order with this dispense'/i)).toBeInTheDocument();
+      unmount();
+
+      renderReview({ quantityRemaining: 20, countsTowardQuantityOrdered: false });
+      expect(screen.queryByText(/tick 'complete order with this dispense'/i)).not.toBeInTheDocument();
+    });
+
+    test('shows a notice when the prescription does not specify a formulation', () => {
+      renderReview({ quantityRemaining: 20, countsTowardQuantityOrdered: false, prescriptionNamesFormulation: false });
+      expect(screen.getByText(/this prescription doesn't specify a formulation/i)).toBeInTheDocument();
+    });
+
+    test('does not limit the quantity when no quantity was ordered', () => {
+      renderReview({ quantityRemaining: null });
+      expect(screen.queryByText(/cannot exceed the quantity remaining/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/quantity remaining to dispense/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('spinbutton', { name: /quantity/i })).not.toHaveAttribute('max');
+    });
+
+    test('shows an info button with the not tracked message when earlier dispenses are not counted', async () => {
+      const user = userEvent.setup();
+      renderReview({ quantityRemaining: 40, hasOtherDispensesNotCounted: true });
+      expect(screen.getByText(/quantity remaining to dispense: 40/i)).toBeInTheDocument();
+
+      const infoButton = screen.getByRole('button', { name: /quantity not tracked/i });
+      expect(infoButton).toHaveAttribute('aria-expanded', 'false');
+      await user.click(infoButton);
+      expect(infoButton).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText(/those dispenses are not included in the quantity remaining/i)).toBeInTheDocument();
+    });
+
+    test('shows no info button when all earlier dispenses are counted', () => {
+      renderReview({ quantityRemaining: 40 });
+      expect(screen.queryByRole('button', { name: /quantity not tracked/i })).not.toBeInTheDocument();
+    });
+
+    test('shows no info button when this dispense is a different formulation', () => {
+      renderReview({ quantityRemaining: 40, countsTowardQuantityOrdered: false, hasOtherDispensesNotCounted: true });
+      expect(screen.getByText(/quantity not checked/i)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /quantity not tracked/i })).not.toBeInTheDocument();
+    });
+  });
+
   test('clearing the quantity and typing a new one does not keep a leading zero', async () => {
     const user = userEvent.setup();
     render(<StatefulReview />);
