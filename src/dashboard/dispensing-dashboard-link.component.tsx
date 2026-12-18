@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import classNames from 'classnames';
-import { BrowserRouter } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { BrowserRouter, useLocation } from 'react-router-dom';
 import { ConfigurableLink } from '@openmrs/esm-framework';
 
 const DispensingDashboardLink = () => {
@@ -16,13 +16,14 @@ export default DispensingDashboardLink;
 
 function DashboardExtension() {
   const { t } = useTranslation();
+  const location = useLocation();
   const spaBasePath = `${window.spaBase}/home`;
 
   const navLink = useMemo(() => {
     const pathArray = location.pathname.split('/home');
     const lastElement = pathArray[pathArray.length - 1];
     return decodeURIComponent(lastElement);
-  }, []);
+  }, [location.pathname]);
 
   return (
     <ConfigurableLink
