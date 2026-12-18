@@ -357,6 +357,7 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
                   setIsFreeTextDosage={setIsFreeTextDosage}
                   quantityRemaining={quantityRemaining}
                   quantityDispensed={quantityDispensed}
+                  quantityPrescribed={medicationRequestBundle?.request?.dispenseRequest?.quantity?.value}
                 />
                 {config.completeOrderWithThisDispense && mode === 'enter' && !medicationDispense?.id && (
                   <Checkbox
