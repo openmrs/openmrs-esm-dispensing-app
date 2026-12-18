@@ -3,7 +3,6 @@ import {
   DataTable,
   DataTableSkeleton,
   Layer,
-  Pagination,
   Table,
   TableBody,
   TableCell,
@@ -23,6 +22,7 @@ import { type PharmacyConfig } from '../config-schema';
 import { type SimpleLocation } from '../types';
 import PatientInfoCell from '../patient/patient-info-cell.component';
 import PrescriptionExpanded from './prescription-expanded.component';
+import TranslatedPagination from '../components/translated-pagination.component';
 import styles from './prescriptions.scss';
 
 interface PrescriptionsTableProps {
@@ -165,7 +165,7 @@ const PrescriptionsTable: React.FC<PrescriptionsTableProps> = ({
           )}
           {prescriptionsTableRows?.length > 0 && (
             <div className={styles.paginationContainer}>
-              <Pagination
+              <TranslatedPagination
                 page={page}
                 pageSize={pageSize}
                 pageSizes={[10, 20, 30, 40, 50, 100]}

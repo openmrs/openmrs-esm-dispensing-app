@@ -3,7 +3,6 @@ import {
   DataTable,
   DataTableSkeleton,
   Layer,
-  Pagination,
   Table,
   TableBody,
   TableCell,
@@ -14,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { CardHeader, EmptyCard, ErrorState, usePagination } from '@openmrs/esm-framework';
 import { pageSizesOptions, usePatientConditions } from './conditions.resource';
+import TranslatedPagination from '../components/translated-pagination.component';
 import styles from './conditions.scss';
 
 type PatientConditionsProps = {
@@ -101,7 +101,7 @@ const PatientConditions: React.FC<PatientConditionsProps> = ({ patientUuid }) =>
           </Table>
         )}
       </DataTable>
-      <Pagination
+      <TranslatedPagination
         page={currentPage}
         pageSize={pageSize}
         pageSizes={pageSizesOptions}
