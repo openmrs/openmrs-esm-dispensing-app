@@ -450,4 +450,26 @@ describe('DispenseForm - Quantity and dose validation', () => {
 
     expect(screen.getByRole('button', { name: /dispense prescription/i })).toBeEnabled();
   });
+
+  test('enables dispensing a free-text dosage with no coded dosage set', () => {
+    const medicationDispense = createMockMedicationDispense();
+    medicationDispense.dosageInstruction[0] = {
+      text: 'Take as directed',
+      doseAndRate: [{ doseQuantity: {} }],
+    } as MedicationDispense['dosageInstruction'][0];
+    renderWith(medicationDispense);
+
+    expect(screen.getByRole('button', { name: /dispense prescription/i })).toBeEnabled();
+  });
+
+  test('disables dispensing a free-text dosage while a dose unit is still set', () => {
+    const medicationDispense = createMockMedicationDispense();
+    medicationDispense.dosageInstruction[0] = {
+      text: 'Take as directed',
+      doseAndRate: [{ doseQuantity: { code: '385055001' } }],
+    } as MedicationDispense['dosageInstruction'][0];
+    renderWith(medicationDispense);
+
+    expect(screen.getByRole('button', { name: /dispense prescription/i })).toBeDisabled();
+  });
 });
