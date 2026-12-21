@@ -373,7 +373,7 @@ const MedicationDispenseReview: React.FC<MedicationDispenseReviewProps> = ({
             </ResponsiveWrapper>
           </div>
         )}
-        {restrictTotalQuantityDispensed && !countsTowardQuantityOrdered ? (
+        {restrictTotalQuantityDispensed && !countsTowardQuantityOrdered && quantityRemaining != null ? (
           <InlineNotification
             kind="info"
             lowContrast

@@ -36,11 +36,13 @@ const unitsDontMatchErrorMessage =
  * @param medicationRequestBundle
  * @param restrictTotalQuantityDispensed
  * @param isDeleteOfCompletedDispense was this a delete event of a completed dispense?
+ * @param wasCompletedByQuantity had the request's quantity already been fully dispensed before this event?
  */
 export function computeFulfillerStatus(
   medicationRequestBundle: MedicationRequestBundle,
   restrictTotalQuantityDispensed: boolean,
   isDeleteOfCompletedDispense: boolean = false,
+  wasCompletedByQuantity: boolean = false,
 ): MedicationRequestFulfillerStatus {
   if (restrictTotalQuantityDispensed) {
     const quantityRemaining = computeQuantityRemaining(medicationRequestBundle);
@@ -70,10 +72,12 @@ export function computeFulfillerStatus(
   // the idea here is that entering/editing a dispense event without providing further info should not change the status of the overall order, but a delete of completed dispense should always remove any completed status on the overall order
   // in 'restrictTotalQuantityDispensed' mode, the exception is a request with dispenses of a different formulation or
   // unit: those don't count toward the quantity, so such a request is completed by hand ("Complete order with this
-  // dispense"), and editing a dispense should not reopen it
+  // dispense"), and editing a dispense should not reopen it; this does not apply if the request had been completed
+  // because its quantity was fully dispensed, as an edit that leaves quantity remaining should reopen it
   if (
     mostRecentMedicationDispenseStatus === MedicationDispenseStatus.completed &&
-    (!restrictTotalQuantityDispensed || getDispensesNotCountedTowardQuantity(medicationRequestBundle).length > 0)
+    (!restrictTotalQuantityDispensed ||
+      (!wasCompletedByQuantity && getDispensesNotCountedTowardQuantity(medicationRequestBundle).length > 0))
   ) {
     return medicationRequestBundle.request.status === MedicationRequestStatus.completed && !isDeleteOfCompletedDispense
       ? MedicationRequestFulfillerStatus.completed
@@ -177,6 +181,13 @@ export function computeNewFulfillerStatusAfterDispenseEvent(
     dispenses = dispenses.map((dispense) => (dispense.id === medicationDispense.id ? medicationDispense : dispense));
   }
 
+  // check whether the quantity ordered had already been fully dispensed before this event
+  let wasCompletedByQuantity = false;
+  if (restrictTotalQuantityDispensed) {
+    const quantityRemainingBeforeEvent = computeQuantityRemaining(medicationRequestBundle);
+    wasCompletedByQuantity = quantityRemainingBeforeEvent !== null && quantityRemainingBeforeEvent <= 0;
+  }
+
   // then call computeFulfillerStatus to compute status
   return computeFulfillerStatus(
     {
@@ -185,6 +196,7 @@ export function computeNewFulfillerStatusAfterDispenseEvent(
     },
     restrictTotalQuantityDispensed,
     false,
+    wasCompletedByQuantity,
   );
 }
 

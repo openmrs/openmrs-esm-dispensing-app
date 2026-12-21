@@ -3125,6 +3125,34 @@ describe('Util Tests', () => {
         });
       });
 
+      describe('an order completed by quantity after a dispense of a different formulation', () => {
+        const rest = buildDispense({ id: 'rest', quantity: { value: 15, ...tabletUnit } });
+        const bundle = {
+          request: buildRequest({ status: MedicationRequestStatus.completed }),
+          dispenses: [otherStrength, sameDrug, rest],
+        };
+
+        test('is reopened when an edit leaves quantity remaining', () => {
+          expect(
+            computeNewFulfillerStatusAfterDispenseEvent(
+              { ...rest, quantity: { value: 5, ...tabletUnit } },
+              bundle,
+              true,
+            ),
+          ).toBe(null);
+        });
+
+        test('stays completed when an edit leaves no quantity remaining', () => {
+          expect(
+            computeNewFulfillerStatusAfterDispenseEvent(
+              { ...otherStrength, quantity: { value: 30, ...tabletUnit } },
+              bundle,
+              true,
+            ),
+          ).toBe(MedicationRequestFulfillerStatus.completed);
+        });
+      });
+
       test('reopens a completed order whose dispenses all count when an edit leaves quantity remaining, as before', () => {
         const rest = buildDispense({ id: 'rest', quantity: { value: 15, ...tabletUnit } });
         const bundle = {

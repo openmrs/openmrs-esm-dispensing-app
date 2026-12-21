@@ -292,6 +292,16 @@ describe('Medication Dispense Review Component tests', () => {
       expect(screen.getByRole('spinbutton', { name: /quantity/i })).not.toHaveAttribute('max');
     });
 
+    test('shows no notice for a different formulation when no quantity was ordered', () => {
+      renderReview({
+        quantityRemaining: null,
+        countsTowardQuantityOrdered: false,
+        dispense: { ...medicationDispense, id: undefined },
+      });
+      expect(screen.queryByText(/quantity not checked/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/tick 'complete order with this dispense'/i)).not.toBeInTheDocument();
+    });
+
     test('shows an info button with the not tracked message when earlier dispenses are not counted', async () => {
       const user = userEvent.setup();
       renderReview({ quantityRemaining: 40, hasOtherDispensesNotCounted: true });
