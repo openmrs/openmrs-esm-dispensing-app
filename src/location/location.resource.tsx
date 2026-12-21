@@ -91,3 +91,24 @@ function useVisitLocationDescendants(config: PharmacyConfig, enabled: boolean) {
 
   return { locations, ...rest, error: configError ?? rest.error };
 }
+
+/**
+ * Supports the restrictToLoginLocation option. Returns the location filter options that belong to the user's
+ * login location: the login location itself, or the locations whose associated pharmacy location is the login
+ * location. When the option is on and there are such locations, the user only sees prescriptions for them.
+ */
+export function useLoginLocationRestriction(config: PharmacyConfig, locations: Array<SimpleLocation>) {
+  const { sessionLocation } = useSession();
+  const enabled = !!config.locationBehavior?.restrictToLoginLocation;
+  const sessionLocationUuid = sessionLocation?.uuid;
+
+  return useMemo(() => {
+    const loginLocations =
+      enabled && sessionLocationUuid
+        ? (locations ?? []).filter(
+            (l) => l.id === sessionLocationUuid || l.associatedPharmacyLocation === sessionLocationUuid,
+          )
+        : [];
+    return { isRestricted: loginLocations.length > 0, loginLocations };
+  }, [enabled, locations, sessionLocationUuid]);
+}

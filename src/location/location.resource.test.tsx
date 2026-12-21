@@ -2,7 +2,7 @@ import useSWR from 'swr';
 import { vi, describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { openmrsFetch, useFeatureFlag, useSession } from '@openmrs/esm-framework';
-import { MissingOptionalBackendDependencyError, useLocations } from './location.resource';
+import { MissingOptionalBackendDependencyError, useLocations, useLoginLocationRestriction } from './location.resource';
 import { type PharmacyConfig } from '../config-schema';
 
 const mockUseFeatureFlag = vi.mocked(useFeatureFlag);
@@ -38,6 +38,7 @@ const pharmacyConfig: PharmacyConfig = {
       associatedPharmacyLocationAttribute: 'Associated Pharmacy Location',
     },
     restrictToVisitLocationDescendants: false,
+    restrictToLoginLocation: false,
   },
   refreshInterval: 10000,
   medicationRequestExpirationPeriodInDays: 0,
@@ -189,5 +190,54 @@ describe('useLocations', () => {
       expect(locations[1].name).toBe('KGH Triage');
       expect(locations[1].associatedPharmacyLocation).toBe(null);
     });
+  });
+});
+
+describe('useLoginLocationRestriction', () => {
+  const restrictedConfig: PharmacyConfig = {
+    ...pharmacyConfig,
+    locationBehavior: { ...pharmacyConfig.locationBehavior, restrictToLoginLocation: true },
+  };
+  const locations = [
+    { id: 'health-centre-a', name: 'Health Centre A', associatedPharmacyLocation: null },
+    { id: 'health-centre-b', name: 'Health Centre B', associatedPharmacyLocation: null },
+    { id: 'ward-1', name: 'Ward 1', associatedPharmacyLocation: 'main-pharmacy' },
+    { id: 'ward-2', name: 'Ward 2', associatedPharmacyLocation: 'main-pharmacy' },
+  ];
+
+  it('restricts users to their login location when it is one of the locations', () => {
+    mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'health-centre-a' } } as any);
+
+    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations));
+
+    expect(result.current.isRestricted).toBe(true);
+    expect(result.current.loginLocations.map((l) => l.id)).toEqual(['health-centre-a']);
+  });
+
+  it('restricts pharmacy users to the locations whose associated pharmacy is their login location', () => {
+    mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'main-pharmacy' } } as any);
+
+    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations));
+
+    expect(result.current.isRestricted).toBe(true);
+    expect(result.current.loginLocations.map((l) => l.id)).toEqual(['ward-1', 'ward-2']);
+  });
+
+  it('does not restrict users whose login location matches none of the locations', () => {
+    mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'head-office' } } as any);
+
+    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations));
+
+    expect(result.current.isRestricted).toBe(false);
+    expect(result.current.loginLocations).toEqual([]);
+  });
+
+  it('does not restrict anyone when restrictToLoginLocation is off', () => {
+    mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'health-centre-a' } } as any);
+
+    const { result } = renderHook(() => useLoginLocationRestriction(pharmacyConfig, locations));
+
+    expect(result.current.isRestricted).toBe(false);
+    expect(result.current.loginLocations).toEqual([]);
   });
 });

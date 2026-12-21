@@ -103,6 +103,12 @@ export const configSchema = {
         "If true, limits prescriptions shown to locations that are descendants of the current login location's nearest ancestor tagged as a visit location. Requires the EMR API module to be installed.",
       _default: false,
     },
+    restrictToLoginLocation: {
+      _type: Type.Boolean,
+      _description:
+        'If true, users only see prescriptions for their own login location: the location filter options that are the login location itself, or whose associated pharmacy location is the login location. This applies to every tab and to patient search, and the location filter is hidden. Use it where each facility must only see its own prescriptions. Logins at a location that matches none of the options are not affected.',
+      _default: false,
+    },
   },
   refreshInterval: {
     _type: Type.Number,
@@ -186,7 +192,7 @@ export interface PharmacyConfig {
       enabled: boolean;
     };
     /**
-     * @deprecated This property is deprecated and will be removed in a future release. 
+     * @deprecated This property is deprecated and will be removed in a future release.
      * Configure the button in the `prescription-actions-footer-slot` extension slot instead.
      */
     printPrescriptionsButton: {
@@ -210,6 +216,7 @@ export interface PharmacyConfig {
       associatedPharmacyLocationAttribute: string;
     };
     restrictToVisitLocationDescendants: boolean;
+    restrictToLoginLocation: boolean;
   };
   valueSets: {
     reasonForPause: {

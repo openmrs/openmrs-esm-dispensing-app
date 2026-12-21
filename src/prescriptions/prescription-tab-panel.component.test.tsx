@@ -1,6 +1,6 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { useConfig, useSession } from '@openmrs/esm-framework';
 import { usePrescriptionsTable } from '../medication-request/medication-request.resource';
 import PrescriptionTabPanel from './prescription-tab-panel.component';
@@ -60,5 +60,50 @@ describe('PrescriptionTabPanel', () => {
 
     const [, , , , , , locationsPassedToFetch] = mockUsePrescriptionsTable.mock.lastCall;
     expect(locationsPassedToFetch).toEqual([]);
+  });
+
+  it('fetches only the login location and hides the location filter when restricted to the login location', () => {
+    mockUseConfig.mockReturnValue({
+      locationBehavior: {
+        locationColumn: { enabled: false },
+        locationFilter: { enabled: true },
+        restrictToVisitLocationDescendants: false,
+        restrictToLoginLocation: true,
+      },
+      medicationRequestExpirationPeriodInDays: 90,
+      refreshInterval: 10000,
+    });
+
+    render(
+      <PrescriptionTabPanel
+        isTabActive={true}
+        locations={descendantLocations}
+        isLocationsLoading={false}
+        isRestrictedToLoginLocation={true}
+      />,
+    );
+
+    const [loadData, , , , , , locationsPassedToFetch] = mockUsePrescriptionsTable.mock.lastCall;
+    expect(loadData).toBe(true);
+    expect(locationsPassedToFetch).toEqual(descendantLocations);
+    expect(screen.queryByText('Filter by locations')).not.toBeInTheDocument();
+  });
+
+  it('does not load prescriptions before the locations have loaded when restrictToLoginLocation is on', () => {
+    mockUseConfig.mockReturnValue({
+      locationBehavior: {
+        locationColumn: { enabled: false },
+        locationFilter: { enabled: true },
+        restrictToVisitLocationDescendants: false,
+        restrictToLoginLocation: true,
+      },
+      medicationRequestExpirationPeriodInDays: 90,
+      refreshInterval: 10000,
+    });
+
+    render(<PrescriptionTabPanel isTabActive={true} locations={[]} isLocationsLoading={true} />);
+
+    const [loadData] = mockUsePrescriptionsTable.mock.lastCall;
+    expect(loadData).toBe(false);
   });
 });

@@ -4,7 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
 import { type CustomTab } from '../types';
 import { type PharmacyConfig } from '../config-schema';
-import { MissingOptionalBackendDependencyError, useLocations } from '../location/location.resource';
+import {
+  MissingOptionalBackendDependencyError,
+  useLocations,
+  useLoginLocationRestriction,
+} from '../location/location.resource';
 import PatientSearchTabPanel from './patient-search-tab-panel.component';
 import PrescriptionTabPanel from './prescription-tab-panel.component';
 import styles from './prescriptions.scss';
@@ -14,6 +18,9 @@ const PrescriptionTabLists: React.FC = () => {
   const config = useConfig<PharmacyConfig>();
   const session = useSession();
   const { locations, isLoading: isLocationsLoading, error: locationsError } = useLocations(config);
+  // with restrictToLoginLocation, users only get the locations of their own login location
+  const { isRestricted, loginLocations } = useLoginLocationRestriction(config, locations);
+  const visibleLocations = isRestricted ? loginLocations : locations;
 
   useEffect(() => {
     if (locationsError instanceof MissingOptionalBackendDependencyError) {
@@ -66,25 +73,28 @@ const PrescriptionTabLists: React.FC = () => {
             ))}
           </TabList>
           <TabPanels>
-            <PatientSearchTabPanel locations={locations} />
+            <PatientSearchTabPanel locations={visibleLocations} />
             <PrescriptionTabPanel
               isTabActive={selectedTab === 1}
               status={'ACTIVE'}
-              locations={locations}
+              locations={visibleLocations}
               isLocationsLoading={isLocationsLoading}
+              isRestrictedToLoginLocation={isRestricted}
             />
             <PrescriptionTabPanel
               isTabActive={selectedTab === 2}
               status={''}
-              locations={locations}
+              locations={visibleLocations}
               isLocationsLoading={isLocationsLoading}
+              isRestrictedToLoginLocation={isRestricted}
             />
             {customTabs.map((tab, index) => (
               <PrescriptionTabPanel
                 isTabActive={selectedTab === index + 3}
                 customPrescriptionsTableEndpoint={tab.customPrescriptionsTableEndpoint}
-                locations={locations}
+                locations={visibleLocations}
                 isLocationsLoading={isLocationsLoading}
+                isRestrictedToLoginLocation={isRestricted}
               />
             ))}
           </TabPanels>
