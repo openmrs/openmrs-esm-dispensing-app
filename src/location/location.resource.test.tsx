@@ -208,7 +208,7 @@ describe('useLoginLocationRestriction', () => {
   it('restricts users to their login location when it is one of the locations', () => {
     mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'health-centre-a' } } as any);
 
-    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations));
+    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations, false));
 
     expect(result.current.isRestricted).toBe(true);
     expect(result.current.loginLocations.map((l) => l.id)).toEqual(['health-centre-a']);
@@ -217,7 +217,7 @@ describe('useLoginLocationRestriction', () => {
   it('restricts pharmacy users to the locations whose associated pharmacy is their login location', () => {
     mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'main-pharmacy' } } as any);
 
-    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations));
+    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations, false));
 
     expect(result.current.isRestricted).toBe(true);
     expect(result.current.loginLocations.map((l) => l.id)).toEqual(['ward-1', 'ward-2']);
@@ -226,7 +226,7 @@ describe('useLoginLocationRestriction', () => {
   it('does not restrict users whose login location matches none of the locations', () => {
     mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'head-office' } } as any);
 
-    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations));
+    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations, false));
 
     expect(result.current.isRestricted).toBe(false);
     expect(result.current.loginLocations).toEqual([]);
@@ -235,9 +235,47 @@ describe('useLoginLocationRestriction', () => {
   it('does not restrict anyone when restrictToLoginLocation is off', () => {
     mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'health-centre-a' } } as any);
 
-    const { result } = renderHook(() => useLoginLocationRestriction(pharmacyConfig, locations));
+    const { result } = renderHook(() => useLoginLocationRestriction(pharmacyConfig, locations, false));
 
     expect(result.current.isRestricted).toBe(false);
     expect(result.current.loginLocations).toEqual([]);
+  });
+
+  it('waits while the locations are loading', () => {
+    mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'health-centre-a' } } as any);
+
+    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, [], true));
+
+    expect(result.current.isWaitingForLocations).toBe(true);
+    expect(result.current.isRestricted).toBe(false);
+  });
+
+  it('keeps waiting when the locations failed to load', () => {
+    mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'health-centre-a' } } as any);
+
+    const { result } = renderHook(() =>
+      useLoginLocationRestriction(restrictedConfig, [], false, new Error('Internal Server Error')),
+    );
+
+    expect(result.current.isWaitingForLocations).toBe(true);
+    expect(result.current.isRestricted).toBe(false);
+  });
+
+  it('stops waiting once the locations have loaded', () => {
+    mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'head-office' } } as any);
+
+    const { result } = renderHook(() => useLoginLocationRestriction(restrictedConfig, locations, false));
+
+    expect(result.current.isWaitingForLocations).toBe(false);
+  });
+
+  it('never waits when restrictToLoginLocation is off', () => {
+    mockUseSession.mockReturnValue({ sessionLocation: { uuid: 'health-centre-a' } } as any);
+
+    const { result } = renderHook(() =>
+      useLoginLocationRestriction(pharmacyConfig, [], true, new Error('Internal Server Error')),
+    );
+
+    expect(result.current.isWaitingForLocations).toBe(false);
   });
 });

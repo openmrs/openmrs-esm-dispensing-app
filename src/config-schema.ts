@@ -106,7 +106,7 @@ export const configSchema = {
     restrictToLoginLocation: {
       _type: Type.Boolean,
       _description:
-        'If true, users only see prescriptions for their own login location: the location filter options that are the login location itself, or whose associated pharmacy location is the login location. This applies to every tab and to patient search, and the location filter is hidden. Use it where each facility must only see its own prescriptions. Logins at a location that matches none of the options are not affected.',
+        'If true, users only see prescriptions for their own login location: the location filter options that are the login location itself, or whose associated pharmacy location is the login location. This applies to every tab and to patient search, and the location filter is hidden. Use it where each facility must only see its own prescriptions. Logins at a location that matches none of the options are not affected. While it is on, no prescriptions are requested until the locations have loaded successfully, and custom tabs whose customPrescriptionsTableEndpoint has no ${location} placeholder are not shown, because they could not be limited to the login location.',
       _default: false,
     },
   },

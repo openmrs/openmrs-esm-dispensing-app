@@ -89,7 +89,7 @@ describe('PrescriptionTabPanel', () => {
     expect(screen.queryByText('Filter by locations')).not.toBeInTheDocument();
   });
 
-  it('does not load prescriptions before the locations have loaded when restrictToLoginLocation is on', () => {
+  it('does not load prescriptions while waiting for the locations', () => {
     mockUseConfig.mockReturnValue({
       locationBehavior: {
         locationColumn: { enabled: false },
@@ -101,7 +101,9 @@ describe('PrescriptionTabPanel', () => {
       refreshInterval: 10000,
     });
 
-    render(<PrescriptionTabPanel isTabActive={true} locations={[]} isLocationsLoading={true} />);
+    render(
+      <PrescriptionTabPanel isTabActive={true} locations={[]} isLocationsLoading={true} isWaitingForLocations={true} />,
+    );
 
     const [loadData] = mockUsePrescriptionsTable.mock.lastCall;
     expect(loadData).toBe(false);

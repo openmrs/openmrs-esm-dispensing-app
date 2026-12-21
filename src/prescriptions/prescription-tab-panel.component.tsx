@@ -15,6 +15,8 @@ interface PrescriptionTabPanelProps {
   isLocationsLoading: boolean;
   /** The locations are the user's own login location (restrictToLoginLocation), so they cannot be changed */
   isRestrictedToLoginLocation?: boolean;
+  /** restrictToLoginLocation is on and the locations have not loaded successfully, so nothing may be requested */
+  isWaitingForLocations?: boolean;
 }
 
 const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
@@ -24,6 +26,7 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
   locations,
   isLocationsLoading,
   isRestrictedToLoginLocation = false,
+  isWaitingForLocations = false,
 }) => {
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
@@ -44,9 +47,6 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
       isInitialized.current = true; // we only want to run when the component is first mounted so we don't override user changes
     }
   }, [isLocationsLoading, sessionLocation, locations]);
-
-  // with restrictToLoginLocation, wait for the locations so that other locations' prescriptions are never requested
-  const isWaitingForLocations = !!config.locationBehavior?.restrictToLoginLocation && isLocationsLoading;
 
   return (
     <TabPanel>
