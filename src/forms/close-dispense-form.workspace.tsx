@@ -14,13 +14,20 @@ import {
 } from '@openmrs/esm-framework';
 import { saveMedicationDispense, useReasonForCloseValueSet } from '../medication-dispense/medication-dispense.resource';
 import { updateOrderFulfillerDetails } from '../medication-request/medication-request.resource';
-import { type MedicationDispense, MedicationDispenseStatus, MedicationRequestFulfillerStatus } from '../types';
+import {
+  type MedicationDispense,
+  MedicationDispenseStatus,
+  type MedicationRequestBundle,
+  MedicationRequestFulfillerStatus,
+} from '../types';
 import { type PharmacyConfig } from '../config-schema';
-import { getUuidFromReference, markEncounterAsStale, revalidate } from '../utils';
+import { getUuidFromReference, isEditOfCurrentDecline, markEncounterAsStale, revalidate } from '../utils';
 import styles from './forms.scss';
 
 type CloseDispenseFormProps = {
   medicationDispense: MedicationDispense;
+  /** when editing: the prescription the decline belongs to, to keep the reason on the order up to date */
+  medicationRequestBundle?: MedicationRequestBundle;
   mode: 'enter' | 'edit';
   patientUuid?: string;
   encounterUuid: string;
@@ -28,7 +35,14 @@ type CloseDispenseFormProps = {
 };
 
 const CloseDispenseForm: React.FC<Workspace2DefinitionProps<CloseDispenseFormProps, {}, {}>> = ({
-  workspaceProps: { medicationDispense, mode, patientUuid, encounterUuid, customWorkspaceTitle },
+  workspaceProps: {
+    medicationDispense,
+    medicationRequestBundle,
+    mode,
+    patientUuid,
+    encounterUuid,
+    customWorkspaceTitle,
+  },
   closeWorkspace,
 }) => {
   const { t } = useTranslation();
@@ -72,21 +86,24 @@ const CloseDispenseForm: React.FC<Workspace2DefinitionProps<CloseDispenseFormPro
       markEncounterAsStale(encounterUuid);
       saveMedicationDispense(medicationDispensePayload, MedicationDispenseStatus.declined, abortController)
         .then((response) => {
-          // only update request status when added a new dispense event, not updating
-          if (response.ok && !medicationDispense.id) {
-            // like a rejected lab request, record the reason on the order so the prescriber can see it
-            const reasonCode = medicationDispensePayload.statusReasonCodeableConcept?.coding[0]?.code;
-            const reason = reasonsForClose.find((option) => option.id === reasonCode)?.text;
-            return updateOrderFulfillerDetails(
-              getUuidFromReference(
-                medicationDispensePayload.authorizingPrescription[0].reference, // assumes authorizing prescription exist
-              ),
-              MedicationRequestFulfillerStatus.declined,
-              reason,
-            );
-          } else {
+          if (!response.ok) {
             return response;
           }
+          // like a rejected lab request, record the reason on the order so the prescriber can see it
+          const reasonCode = medicationDispensePayload.statusReasonCodeableConcept?.coding[0]?.code;
+          const reason = reasonsForClose.find((option) => option.id === reasonCode)?.text;
+          const orderUuid = getUuidFromReference(
+            medicationDispensePayload.authorizingPrescription[0].reference, // assumes authorizing prescription exist
+          );
+          // a new decline closes the prescription
+          if (!medicationDispense.id) {
+            return updateOrderFulfillerDetails(orderUuid, MedicationRequestFulfillerStatus.declined, reason);
+          }
+          // editing the decline that closed the prescription: the order shows the new reason
+          if (reason && isEditOfCurrentDecline(medicationDispense, medicationRequestBundle)) {
+            return updateOrderFulfillerDetails(orderUuid, MedicationRequestFulfillerStatus.declined, reason);
+          }
+          return response;
         })
         .then((response) => {
           if (response.ok) {

@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import useSWR from 'swr';
 import {
   updateMedicationRequestFulfillerStatus,
+  updateOrderFulfillerDetails,
   useMedicationRequest,
   usePatientAllergies,
   usePrescriptionDetails,
@@ -1333,6 +1334,33 @@ describe('Medication Request Resource Test', () => {
           },
         ],
       },
+    });
+  });
+
+  test('updateOrderFulfillerDetails sends the status and the comment', () => {
+    updateOrderFulfillerDetails('order-1', MedicationRequestFulfillerStatus.declined, 'Medications unavailable');
+    expect(openmrsFetch).toHaveBeenCalledWith('/ws/rest/v1/order/order-1/fulfillerdetails/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: { fulfillerStatus: MedicationRequestFulfillerStatus.declined, fulfillerComment: 'Medications unavailable' },
+    });
+  });
+
+  test('updateOrderFulfillerDetails sends an empty comment, which clears it, and leaves out a null status', () => {
+    updateOrderFulfillerDetails('order-1', null, '');
+    expect(openmrsFetch).toHaveBeenCalledWith('/ws/rest/v1/order/order-1/fulfillerdetails/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: { fulfillerComment: '' },
+    });
+  });
+
+  test('updateOrderFulfillerDetails leaves out a comment that is not given', () => {
+    updateOrderFulfillerDetails('order-1', MedicationRequestFulfillerStatus.in_progress);
+    expect(openmrsFetch).toHaveBeenCalledWith('/ws/rest/v1/order/order-1/fulfillerdetails/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: { fulfillerStatus: MedicationRequestFulfillerStatus.in_progress },
     });
   });
 });

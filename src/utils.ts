@@ -204,6 +204,72 @@ export function computeNewFulfillerStatusAfterDelete(
 }
 
 /**
+ * The fulfiller status after a dispense record is deleted, when prescriptions must be picked before they are
+ * dispensed ("dispenseBehavior.requirePickBeforeDispense"). A prescription that was dispensed from had been picked,
+ * so while it still has (or just lost) a completed dispense it goes back to Picked (in progress), never to Ordered.
+ * Without one, for example when the decline of a prescription nobody dispensed is deleted, the status is left empty:
+ * the prescription goes back to Ordered so someone looks at it again.
+ *
+ * @param deletedMedicationDispense the medication dispense being deleted
+ * @param medicationRequestBundle the entire existing bundle associated with the dispense being deleted
+ * @param restrictTotalQuantityDispensed value of the "dispenseBehavior.restrictTotalQuantityDispensed"
+ */
+export function computeNewFulfillerStatusAfterDeleteWhenPickRequired(
+  deletedMedicationDispense: MedicationDispense,
+  medicationRequestBundle: MedicationRequestBundle,
+  restrictTotalQuantityDispensed: boolean,
+): MedicationRequestFulfillerStatus {
+  const newFulfillerStatus = computeNewFulfillerStatusAfterDelete(
+    deletedMedicationDispense,
+    medicationRequestBundle,
+    restrictTotalQuantityDispensed,
+  );
+  if (newFulfillerStatus) {
+    return newFulfillerStatus;
+  }
+  const wasDispensed = [deletedMedicationDispense, ...(medicationRequestBundle.dispenses ?? [])].some(
+    (dispense) => dispense.status === MedicationDispenseStatus.completed,
+  );
+  return wasDispensed ? MedicationRequestFulfillerStatus.in_progress : null;
+}
+
+/**
+ * Whether deleting this dispense record takes away the decline that closed the prescription. The decline reason
+ * recorded on the order (its fulfiller comment) then no longer applies and should be cleared.
+ */
+export function isDeleteOfCurrentDecline(
+  deletedMedicationDispense: MedicationDispense,
+  currentFulfillerStatus: MedicationRequestFulfillerStatus,
+  newFulfillerStatus: MedicationRequestFulfillerStatus,
+): boolean {
+  return (
+    deletedMedicationDispense.status === MedicationDispenseStatus.declined &&
+    currentFulfillerStatus === MedicationRequestFulfillerStatus.declined &&
+    newFulfillerStatus !== MedicationRequestFulfillerStatus.declined
+  );
+}
+
+/**
+ * Whether the decline record being edited is the one that closed the prescription (the prescription is declined
+ * and this is its most recent dispense record), so the order's fulfiller comment should show the edited reason.
+ */
+export function isEditOfCurrentDecline(
+  editedMedicationDispense: MedicationDispense,
+  medicationRequestBundle: MedicationRequestBundle,
+): boolean {
+  if (
+    !editedMedicationDispense?.id ||
+    editedMedicationDispense.status !== MedicationDispenseStatus.declined ||
+    !medicationRequestBundle ||
+    getFulfillerStatus(medicationRequestBundle.request) !== MedicationRequestFulfillerStatus.declined
+  ) {
+    return false;
+  }
+  const [mostRecent] = [...(medicationRequestBundle.dispenses ?? [])].sort(sortMedicationDispensesByWhenHandedOver);
+  return mostRecent?.id === editedMedicationDispense.id;
+}
+
+/**
  * Given a set of medication requests, calculates the "combined" status (see computeMedicationRequestCombinedStatus)
  * of each, and then, from those determines the overall status of the "prescription" (where "prescription"
  * means all medication requests in a single encounter)

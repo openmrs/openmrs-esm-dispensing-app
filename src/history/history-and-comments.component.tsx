@@ -16,6 +16,7 @@ import {
 } from '@openmrs/esm-framework';
 import {
   updateMedicationRequestFulfillerStatus,
+  updateOrderFulfillerDetails,
   usePrescriptionDetails,
 } from '../medication-request/medication-request.resource';
 import { deleteMedicationDispense } from '../medication-dispense/medication-dispense.resource';
@@ -28,11 +29,13 @@ import {
 } from '../constants';
 import {
   computeNewFulfillerStatusAfterDelete,
+  computeNewFulfillerStatusAfterDeleteWhenPickRequired,
   computeQuantityRemaining,
   computeTotalQuantityDispensed,
   getFulfillerStatus,
   getMedicationRequestBundleContainingMedicationDispense,
   getUuidFromReference,
+  isDeleteOfCurrentDecline,
   markEncounterAsStale,
   revalidate,
   sortMedicationDispensesByWhenHandedOver,
@@ -213,6 +216,7 @@ const MedicationDispenseActionMenu: React.FC<MedicationDispenseActionMenuProps> 
         patientUuid,
         encounterUuid,
         medicationDispense,
+        medicationRequestBundle,
         mode: 'edit',
       };
       return { workspaceName: 'close-dispense-workspace', props: closeDispenseFormProps };
@@ -234,10 +238,16 @@ const MedicationDispenseActionMenu: React.FC<MedicationDispenseActionMenuProps> 
     medicationRequestBundle: MedicationRequestBundle,
   ): void => {
     const currentFulfillerStatus = getFulfillerStatus(medicationRequestBundle.request);
-    const newFulfillerStatus = computeNewFulfillerStatusAfterDelete(
-      medicationDispense,
-      medicationRequestBundle,
-      config.dispenseBehavior.restrictTotalQuantityDispensed,
+    // when picking comes first, a prescription that was dispensed from goes back to Picked, not Ordered
+    const newFulfillerStatus = (
+      config.dispenseBehavior.requirePickBeforeDispense
+        ? computeNewFulfillerStatusAfterDeleteWhenPickRequired
+        : computeNewFulfillerStatusAfterDelete
+    )(medicationDispense, medicationRequestBundle, config.dispenseBehavior.restrictTotalQuantityDispensed);
+    // deleting the decline that closed the prescription: its reason, kept on the order, no longer applies
+    const clearDeclineReason = isDeleteOfCurrentDecline(medicationDispense, currentFulfillerStatus, newFulfillerStatus);
+    const orderUuid = getUuidFromReference(
+      medicationDispense.authorizingPrescription[0].reference, // assumes authorizing prescription exist
     );
     markEncounterAsStale(encounterUuid);
     deleteMedicationDispense(medicationDispense.id)
@@ -248,12 +258,9 @@ const MedicationDispenseActionMenu: React.FC<MedicationDispenseActionMenuProps> 
           subtitle: t('medicationDispenseDeleted', 'Medication dispense was deleted successfully'),
         });
         if (currentFulfillerStatus !== newFulfillerStatus) {
-          updateMedicationRequestFulfillerStatus(
-            getUuidFromReference(
-              medicationDispense.authorizingPrescription[0].reference, // assumes authorizing prescription exist
-            ),
-            newFulfillerStatus,
-          )
+          updateMedicationRequestFulfillerStatus(orderUuid, newFulfillerStatus)
+            // core skips a null comment, so an empty one is sent to clear the old reason
+            .then(() => (clearDeclineReason ? updateOrderFulfillerDetails(orderUuid, null, '') : undefined))
             .then(() => {
               revalidate(mutate, encounterUuid);
             })

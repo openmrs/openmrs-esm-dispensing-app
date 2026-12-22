@@ -345,16 +345,23 @@ export function useMedicationRequest(reference: string, refreshInterval) {
 /**
  * Sets the order's fulfiller status and comment through the REST API, the way the Laboratory app
  * does. The comment ("Picked by ...", the reason for declining) is shown with the order.
+ *
+ * Core leaves out whatever is null: a null status keeps the current status (it cannot clear it, use
+ * updateMedicationRequestFulfillerStatus for that), an undefined comment keeps the current comment,
+ * and an empty string clears the comment.
  */
 export function updateOrderFulfillerDetails(
   orderUuid: string,
-  fulfillerStatus: MedicationRequestFulfillerStatus,
+  fulfillerStatus: MedicationRequestFulfillerStatus | null,
   fulfillerComment?: string,
 ) {
   return openmrsFetch(`${restBaseUrl}/order/${orderUuid}/fulfillerdetails/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: { fulfillerStatus, ...(fulfillerComment ? { fulfillerComment } : {}) },
+    body: {
+      ...(fulfillerStatus ? { fulfillerStatus } : {}),
+      ...(typeof fulfillerComment === 'string' ? { fulfillerComment } : {}),
+    },
   });
 }
 
