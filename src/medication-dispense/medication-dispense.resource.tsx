@@ -150,7 +150,7 @@ export function initiateMedicationDispenseBody(
             .filter((str) => str != null)
             .join(' '),
           timing: medicationRequest.dosageInstruction[0].timing,
-          asNeededBoolean: false,
+          asNeededBoolean: medicationRequest.dosageInstruction[0].asNeededBoolean ?? false,
           route: medicationRequest.dosageInstruction[0].route,
           doseAndRate: medicationRequest.dosageInstruction[0].doseAndRate
             ? medicationRequest.dosageInstruction[0].doseAndRate
