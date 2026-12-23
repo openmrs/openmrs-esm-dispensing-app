@@ -2,8 +2,6 @@ import { defineConfigSchema, getAsyncLifecycle, getSyncLifecycle } from '@openmr
 import { configSchema } from './config-schema';
 import CloseActionButton from './components/prescription-actions/close-action-button.component';
 import DispenseActionButton from './components/prescription-actions/dispense-action-button.component';
-import DispensingComponent from './dispensing.component';
-import DispensingDashboardComponent from './dashboard/dispensing-dashboard.component';
 import DispensingLinkComponent from './dispensing-link.component';
 import DispensingLinkHomepageComponent from './dashboard/dispensing-dashboard-link.component';
 import PauseActionButton from './components/prescription-actions/pause-action-button.component';
@@ -21,13 +19,13 @@ export function startupApp() {
   defineConfigSchema(moduleName, configSchema);
 }
 
-export const dispensing = getSyncLifecycle(DispensingComponent, options);
-
-export const dispensingLink = getSyncLifecycle(DispensingLinkComponent, options);
-
-export const dispensingDashboard = getSyncLifecycle(DispensingDashboardComponent, options);
-
+export const dispensing = getAsyncLifecycle(() => import('./dispensing.component'), options);
+export const dispensingDashboard = getAsyncLifecycle(
+  () => import('./dashboard/dispensing-dashboard.component'),
+  options,
+);
 export const dispensingDashboardLink = getSyncLifecycle(DispensingLinkHomepageComponent, options);
+export const dispensingLink = getSyncLifecycle(DispensingLinkComponent, options);
 
 // Prescription action buttons
 export const closeActionButton = getSyncLifecycle(CloseActionButton, options);
