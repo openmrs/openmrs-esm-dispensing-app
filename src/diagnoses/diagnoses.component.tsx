@@ -4,7 +4,6 @@ import {
   DataTable,
   DataTableSkeleton,
   Layer,
-  Pagination,
   Table,
   TableBody,
   TableCell,
@@ -14,6 +13,7 @@ import {
 } from '@carbon/react';
 import { CardHeader, EmptyCard, ErrorState, usePagination } from '@openmrs/esm-framework';
 import { usePatientDiagnosis } from './diagnoses.resource';
+import TranslatedPagination from '../components/translated-pagination.component';
 import styles from './diagnoses.scss';
 
 type PatientDiagnosesProps = {
@@ -94,7 +94,7 @@ const PatientDiagnoses: React.FC<PatientDiagnosesProps> = ({ encounterUuid, pati
           </Table>
         )}
       </DataTable>
-      <Pagination
+      <TranslatedPagination
         page={currentPage}
         pageSize={pageSize}
         pageSizes={pageSizesOptions}
