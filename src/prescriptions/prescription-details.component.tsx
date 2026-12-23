@@ -1,11 +1,12 @@
 import React from 'react';
-import { SkeletonText, Tag, Tile } from '@carbon/react';
+import { InlineNotification, SkeletonText, Tag, Tile } from '@carbon/react';
 import { WarningFilled } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
 import { type PatientUuid, useConfig, UserHasAccess } from '@openmrs/esm-framework';
 import {
   computeMedicationRequestCombinedStatus,
   getConceptCodingDisplay,
+  getDispensesNotCountedTowardQuantity,
   useStaleEncounterUuids,
   getMostRecentMedicationDispenseStatus,
 } from '../utils';
@@ -71,6 +72,49 @@ const PrescriptionDetails: React.FC<{
     }
 
     return null;
+  };
+
+  // when restricting total quantity dispensed, warn if any dispenses on an open prescription were for a different
+  // formulation or unit than prescribed, since those are not included in the quantity remaining
+  const generateQuantityNotTrackedNotification = (
+    medicationRequestBundle: MedicationRequestBundle,
+  ): React.ReactNode => {
+    if (!config.dispenseBehavior.restrictTotalQuantityDispensed) {
+      return null;
+    }
+    const combinedStatus = computeMedicationRequestCombinedStatus(
+      medicationRequestBundle.request,
+      config.medicationRequestExpirationPeriodInDays,
+    );
+    if (
+      combinedStatus !== MedicationRequestCombinedStatus.active &&
+      combinedStatus !== MedicationRequestCombinedStatus.on_hold
+    ) {
+      return null;
+    }
+    if (getDispensesNotCountedTowardQuantity(medicationRequestBundle).length === 0) {
+      return null;
+    }
+    return (
+      <InlineNotification
+        kind="warning"
+        lowContrast
+        hideCloseButton
+        className={styles.quantityNotTrackedNotification}
+        title={t('quantityNotTracked', 'Quantity not tracked')}
+        subtitle={
+          medicationRequestBundle.request.medicationReference?.reference
+            ? t(
+                'quantityNotTrackedDifferentFormulation',
+                'A different formulation or unit than prescribed has been dispensed. Those dispenses are not included in the quantity remaining, so check the history before dispensing again.',
+              )
+            : t(
+                'quantityNotTrackedNoFormulationPrescribed',
+                "This prescription doesn't specify a formulation, and a specific formulation has been dispensed. Those dispenses are not included in the quantity remaining, so check the history before dispensing again.",
+              )
+        }
+      />
+    );
   };
 
   const displayAllergies = (allergies: Array<AllergyIntolerance>): string => {
@@ -142,19 +186,19 @@ const PrescriptionDetails: React.FC<{
       {medicationRequestBundles &&
         (medicationRequestBundles.length > 0 ? (
           medicationRequestBundles.map((bundle) => (
-            <MedicationEvent
-              key={bundle.request.id}
-              medicationEvent={bundle.request}
-              status={generateStatusTag(bundle)}>
-              <UserHasAccess privilege={PRIVILEGE_CREATE_DISPENSE}>
-                <ActionButtons
-                  patientUuid={patientUuid}
-                  encounterUuid={encounterUuid}
-                  medicationRequestBundle={bundle}
-                  disabled={staleEncounterUuids.includes(encounterUuid)}
-                />
-              </UserHasAccess>
-            </MedicationEvent>
+            <React.Fragment key={bundle.request.id}>
+              {generateQuantityNotTrackedNotification(bundle)}
+              <MedicationEvent medicationEvent={bundle.request} status={generateStatusTag(bundle)}>
+                <UserHasAccess privilege={PRIVILEGE_CREATE_DISPENSE}>
+                  <ActionButtons
+                    patientUuid={patientUuid}
+                    encounterUuid={encounterUuid}
+                    medicationRequestBundle={bundle}
+                    disabled={staleEncounterUuids.includes(encounterUuid)}
+                  />
+                </UserHasAccess>
+              </MedicationEvent>
+            </React.Fragment>
           ))
         ) : (
           <p className={styles.emptyState}>{t('noPrescriptionsFound', 'No prescriptions found')}</p>
