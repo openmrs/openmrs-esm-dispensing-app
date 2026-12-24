@@ -13,6 +13,10 @@ interface PrescriptionTabPanelProps {
   customPrescriptionsTableEndpoint?: string;
   locations: SimpleLocation[];
   isLocationsLoading: boolean;
+  /** The locations are the user's own login location (restrictToLoginLocation), so they cannot be changed */
+  isRestrictedToLoginLocation?: boolean;
+  /** restrictToLoginLocation is on and the locations have not loaded successfully, so nothing may be requested */
+  isWaitingForLocations?: boolean;
 }
 
 const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
@@ -21,6 +25,8 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
   customPrescriptionsTableEndpoint,
   locations,
   isLocationsLoading,
+  isRestrictedToLoginLocation = false,
+  isWaitingForLocations = false,
 }) => {
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
@@ -46,6 +52,7 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
     <TabPanel>
       <div className={styles.searchContainer}>
         {config.locationBehavior?.locationFilter?.enabled &&
+          !isRestrictedToLoginLocation &&
           !isLocationsLoading &&
           isInitialized.current &&
           locations?.length > 1 && (
@@ -76,12 +83,13 @@ const PrescriptionTabPanel: React.FC<PrescriptionTabPanelProps> = ({
         />
       </div>
       <PrescriptionsTable
-        loadData={isTabActive}
+        loadData={isTabActive && !isWaitingForLocations}
         status={status}
         customPrescriptionsTableEndpoint={customPrescriptionsTableEndpoint}
         debouncedSearchTerm={debouncedSearchTerm}
         locations={
-          config.locationBehavior.restrictToVisitLocationDescendants && filterLocations.length === 0
+          isRestrictedToLoginLocation ||
+          (config.locationBehavior.restrictToVisitLocationDescendants && filterLocations.length === 0)
             ? locations
             : filterLocations
         }

@@ -4,7 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
 import { type CustomTab } from '../types';
 import { type PharmacyConfig } from '../config-schema';
-import { MissingOptionalBackendDependencyError, useLocations } from '../location/location.resource';
+import {
+  MissingOptionalBackendDependencyError,
+  useLocations,
+  useLoginLocationRestriction,
+} from '../location/location.resource';
 import PatientSearchTabPanel from './patient-search-tab-panel.component';
 import PrescriptionTabPanel from './prescription-tab-panel.component';
 import styles from './prescriptions.scss';
@@ -14,6 +18,16 @@ const PrescriptionTabLists: React.FC = () => {
   const config = useConfig<PharmacyConfig>();
   const session = useSession();
   const { locations, isLoading: isLocationsLoading, error: locationsError } = useLocations(config);
+  const restrictToLoginLocation = !!config.locationBehavior?.restrictToLoginLocation;
+  // with restrictToLoginLocation, users only get the locations of their own login location
+  const { isRestricted, loginLocations, isWaitingForLocations } = useLoginLocationRestriction(
+    config,
+    locations,
+    isLocationsLoading,
+    locationsError,
+  );
+  const visibleLocations = isRestricted ? loginLocations : locations;
+  const hasLocationsLoadError = !!locationsError && !(locationsError instanceof MissingOptionalBackendDependencyError);
 
   useEffect(() => {
     if (locationsError instanceof MissingOptionalBackendDependencyError) {
@@ -27,16 +41,33 @@ const PrescriptionTabLists: React.FC = () => {
       });
     }
   }, [locationsError, t]);
+
+  // with restrictToLoginLocation, no prescriptions are shown until the locations load, so say why
+  useEffect(() => {
+    if (restrictToLoginLocation && hasLocationsLoadError) {
+      showSnackbar({
+        kind: 'error',
+        title: t('errorLoadingLocations', 'Error loading locations'),
+        subtitle: t(
+          'prescriptionsHiddenUntilLocationsLoad',
+          'Prescriptions are not shown until your locations have loaded. Try reloading the page.',
+        ),
+      });
+    }
+  }, [restrictToLoginLocation, hasLocationsLoadError, t]);
   const [selectedTab, setSelectedTab] = useState(0);
 
-  // filter tabs based on session location
+  // filter tabs based on session location. With restrictToLoginLocation, a custom tab must take the
+  // location filter (a ${location} placeholder in its endpoint), otherwise it could show other locations
   const customTabs: Array<CustomTab> = useMemo(() => {
     return (
       config?.customTabs?.filter(
-        (tab) => !tab.associatedLocations || tab.associatedLocations.includes(session.sessionLocation?.uuid),
+        (tab) =>
+          (!tab.associatedLocations || tab.associatedLocations.includes(session.sessionLocation?.uuid)) &&
+          (!restrictToLoginLocation || !!tab.customPrescriptionsTableEndpoint?.includes('${location}')),
       ) || []
     );
-  }, [session, config]);
+  }, [session, config, restrictToLoginLocation]);
 
   const handleTabChange = (event) => {
     setSelectedTab(event.selectedIndex);
@@ -66,25 +97,31 @@ const PrescriptionTabLists: React.FC = () => {
             ))}
           </TabList>
           <TabPanels>
-            <PatientSearchTabPanel locations={locations} />
+            <PatientSearchTabPanel locations={visibleLocations} isWaitingForLocations={isWaitingForLocations} />
             <PrescriptionTabPanel
               isTabActive={selectedTab === 1}
               status={'ACTIVE'}
-              locations={locations}
+              locations={visibleLocations}
               isLocationsLoading={isLocationsLoading}
+              isRestrictedToLoginLocation={isRestricted}
+              isWaitingForLocations={isWaitingForLocations}
             />
             <PrescriptionTabPanel
               isTabActive={selectedTab === 2}
               status={''}
-              locations={locations}
+              locations={visibleLocations}
               isLocationsLoading={isLocationsLoading}
+              isRestrictedToLoginLocation={isRestricted}
+              isWaitingForLocations={isWaitingForLocations}
             />
             {customTabs.map((tab, index) => (
               <PrescriptionTabPanel
                 isTabActive={selectedTab === index + 3}
                 customPrescriptionsTableEndpoint={tab.customPrescriptionsTableEndpoint}
-                locations={locations}
+                locations={visibleLocations}
                 isLocationsLoading={isLocationsLoading}
+                isRestrictedToLoginLocation={isRestricted}
+                isWaitingForLocations={isWaitingForLocations}
               />
             ))}
           </TabPanels>

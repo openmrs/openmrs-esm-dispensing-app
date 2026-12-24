@@ -8,9 +8,11 @@ import { type SimpleLocation } from '../types';
 
 interface PatientSearchTabPanelProps {
   locations: Array<SimpleLocation>;
+  /** restrictToLoginLocation is on and the locations have not loaded successfully, so nothing may be requested */
+  isWaitingForLocations?: boolean;
 }
 
-const PatientSearchTabPanel: React.FC<PatientSearchTabPanelProps> = ({ locations }) => {
+const PatientSearchTabPanel: React.FC<PatientSearchTabPanelProps> = ({ locations, isWaitingForLocations = false }) => {
   const { t } = useTranslation();
   const [searchTerm, setSearchTerm] = useState('');
   const [submittedSearchTerm, setSubmittedSearchTerm] = useState('');
@@ -41,7 +43,7 @@ const PatientSearchTabPanel: React.FC<PatientSearchTabPanelProps> = ({ locations
         </form>
         {submittedSearchTerm ? (
           <PrescriptionsTable
-            loadData={true}
+            loadData={!isWaitingForLocations}
             status={'ACTIVE'}
             debouncedSearchTerm={submittedSearchTerm}
             locations={locations}
