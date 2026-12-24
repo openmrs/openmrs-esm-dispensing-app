@@ -76,19 +76,6 @@ export interface AllergyIntolerance {
   ];
 }
 
-export interface AllergyIntoleranceResponse {
-  resourceType: string;
-  id: string;
-  meta: {
-    lastUpdated: string;
-  };
-  type: string;
-  total: number;
-  entry: Array<{
-    resource: AllergyIntolerance;
-  }>;
-}
-
 export interface Attribute {
   attributeType: OpenmrsResource;
   display: string;
@@ -273,19 +260,6 @@ export enum MedicationDispenseStatus {
   declined = 'declined',
 }
 
-export interface MedicationFormulationsResponse {
-  resourceType: string;
-  id: string;
-  meta: {
-    lastUpdated: string;
-  };
-  type: string;
-  total: number;
-  entry: Array<{
-    resource: Medication;
-  }>;
-}
-
 export interface MedicationRequest {
   resourceType: string;
   id: string;
@@ -331,19 +305,6 @@ export interface MedicationRequest {
     };
   };
   authoredOn?: string;
-}
-
-export interface MedicationRequestResponse {
-  resourceType: string;
-  id: string;
-  meta: {
-    lastUpdated: string;
-  };
-  type: string;
-  total: number;
-  entry: Array<{
-    resource: MedicationRequest | MedicationDispense;
-  }>;
 }
 
 export enum MedicationRequestStatus {

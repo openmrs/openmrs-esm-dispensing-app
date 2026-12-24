@@ -4,10 +4,9 @@ import useSWR from 'swr';
 import { fhirBaseUrl, openmrsFetch, parseDate } from '@openmrs/esm-framework';
 import { JSON_MERGE_PATH_MIME_TYPE, OPENMRS_FHIR_EXT_REQUEST_FULFILLER_STATUS } from '../constants';
 import {
-  type AllergyIntoleranceResponse,
+  type AllergyIntolerance,
   type EncounterResponse,
   type MedicationRequest,
-  type MedicationRequestResponse,
   type PrescriptionsTableRow,
   type MedicationDispense,
   type Encounter,
@@ -15,6 +14,7 @@ import {
   type MedicationRequestBundle,
   type SimpleLocation,
 } from '../types';
+import { useAllFhirResources } from '../fhir/fhir.resource';
 import {
   getPrescriptionDetailsEndpoint,
   getMedicationDisplay,
@@ -128,20 +128,21 @@ function buildPrescriptionsTableRow(
   };
 }
 
+type PrescriptionDetailsResource = Encounter | MedicationRequest | MedicationDispense;
+
 export function usePrescriptionDetails(encounterUuid: string, refreshInterval = null) {
-  const { data, ...rest } = useSWR<{ data: MedicationRequestResponse }, Error>(
+  const { resources, ...rest } = useAllFhirResources<PrescriptionDetailsResource>(
     getPrescriptionDetailsEndpoint(encounterUuid),
-    openmrsFetch,
-    { refreshInterval: refreshInterval },
+    refreshInterval,
   );
 
   const { medicationRequestBundles, prescriptionDate } = useMemo(() => {
-    if (data) {
-      return medicationRequestResponseToPrescriptionDetails(data.data.entry);
+    if (resources) {
+      return fhirResourcesToPrescriptionDetails(resources);
     } else {
       return { medicationRequestBundles: [], prescriptionDate: null };
     }
-  }, [data]);
+  }, [resources]);
 
   return {
     medicationRequestBundles,
@@ -150,40 +151,22 @@ export function usePrescriptionDetails(encounterUuid: string, refreshInterval = 
   };
 }
 
-/**
- * fetches prescription details of a given encounter directly via openmrsFetch (instead of useSWR)
- * @param encounterUuid
- * @returns
- */
-export async function getPrescriptionDetails(encounterUuid: string) {
-  const result = await openmrsFetch<MedicationRequestResponse>(getPrescriptionDetailsEndpoint(encounterUuid));
-  const {
-    data: { entry },
-  } = result;
-  return medicationRequestResponseToPrescriptionDetails(entry);
-}
-
-function medicationRequestResponseToPrescriptionDetails(
-  results: { resource: MedicationRequest | MedicationDispense }[],
-) {
+function fhirResourcesToPrescriptionDetails(resources: Array<PrescriptionDetailsResource>) {
   const medicationRequestBundles: Array<MedicationRequestBundle> = [];
   let prescriptionDate: Date;
 
-  const encounter = results
-    ?.filter((entry) => entry?.resource?.resourceType == 'Encounter')
-    .map((entry) => entry.resource as Encounter);
+  // by definition of the request (search by encounter) there should be one and only one encounter, included in every page
+  const encounter = resources.find((resource): resource is Encounter => resource.resourceType == 'Encounter');
 
   if (encounter) {
-    // by definition of the request (search by encounter) there should be one and only one encounter
-    prescriptionDate = parseDate(encounter[0]?.period.start);
+    prescriptionDate = parseDate(encounter.period.start);
 
-    const medicationRequests = results
-      ?.filter((entry) => entry?.resource?.resourceType == 'MedicationRequest')
-      .map((entry) => entry.resource as MedicationRequest);
+    const medicationRequests = resources.filter(
+      (resource): resource is MedicationRequest => resource.resourceType == 'MedicationRequest',
+    );
 
-    const medicationDispenses = results
-      ?.filter((entry) => entry?.resource?.resourceType == 'MedicationDispense')
-      .map((entry) => entry.resource as MedicationDispense)
+    const medicationDispenses = resources
+      .filter((resource): resource is MedicationDispense => resource.resourceType == 'MedicationDispense')
       .sort(sortMedicationDispensesByWhenHandedOver);
 
     medicationRequests.every((medicationRequest) =>
@@ -200,17 +183,14 @@ function medicationRequestResponseToPrescriptionDetails(
 }
 
 export function usePatientAllergies(patientUuid: string, refreshInterval) {
-  const { data, error, isLoading } = useSWR<{ data: AllergyIntoleranceResponse }, Error>(
+  const { resources, error, isLoading } = useAllFhirResources<AllergyIntolerance>(
     `${fhirBaseUrl}/AllergyIntolerance?patient=${patientUuid}`,
-    openmrsFetch,
-    { refreshInterval: refreshInterval },
+    refreshInterval,
   );
 
-  const allergies = data?.data.entry?.map((allergy) => allergy.resource) ?? [];
-
   return {
-    allergies,
-    totalAllergies: data?.data.total,
+    allergies: resources ?? [],
+    totalAllergies: resources?.length,
     error,
     isLoading,
   };

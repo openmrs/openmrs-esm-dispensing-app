@@ -9,12 +9,14 @@ import {
   usePrescriptionDetails,
   usePrescriptionsTable,
 } from './medication-request.resource';
-import { openmrsFetch, parseDate } from '@openmrs/esm-framework';
+import { openmrsFetch, parseDate, useFhirFetchAll } from '@openmrs/esm-framework';
 import { MedicationRequestFulfillerStatus } from '../types';
 import { JSON_MERGE_PATH_MIME_TYPE, OPENMRS_FHIR_EXT_REQUEST_FULFILLER_STATUS } from '../constants';
 
 vi.mocked(openmrsFetch);
 vi.mock('swr');
+
+const mockUseFhirFetchAll = vi.mocked(useFhirFetchAll);
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof React>();
   return {
@@ -655,13 +657,11 @@ describe('Medication Request Resource Test', () => {
   });
 
   test('usePrescriptionsDetails should call endpoint with encounter uuid', () => {
-    // @ts-ignore
-    useSWR.mockImplementation(() => ({ data: { data: [] } }));
+    mockUseFhirFetchAll.mockReturnValue({ data: [] } as any);
     usePrescriptionDetails('123abc', 10000);
-    expect(useSWR).toHaveBeenCalledWith(
+    expect(mockUseFhirFetchAll).toHaveBeenCalledWith(
       '/ws/fhir2/R4/MedicationRequest?encounter=123abc&_revinclude=MedicationDispense:prescription&_include=MedicationRequest:encounter',
-      openmrsFetch,
-      { refreshInterval: 10000 },
+      expect.objectContaining({ swrInfiniteConfig: { refreshInterval: 10000 } }),
     );
   });
 
@@ -1049,8 +1049,7 @@ describe('Medication Request Resource Test', () => {
         },
       ],
     };
-    // @ts-ignore
-    useSWR.mockImplementation(() => ({ data: { data: queryRequestBundle } }));
+    mockUseFhirFetchAll.mockReturnValue({ data: queryRequestBundle.entry.map((entry) => entry.resource) } as any);
     const { medicationRequestBundles, prescriptionDate } = usePrescriptionDetails(
       '1aafa3c6-83c2-4485-baaa-f700056e43c9',
       10000,
@@ -1064,12 +1063,12 @@ describe('Medication Request Resource Test', () => {
   });
 
   test('usePatientAllergies should call endpoint with patient uuid', () => {
-    // @ts-ignore
-    useSWR.mockImplementation(() => ({ data: { data: [] } }));
+    mockUseFhirFetchAll.mockReturnValue({ data: [] } as any);
     usePatientAllergies('123abc', 10000);
-    expect(useSWR).toHaveBeenCalledWith('/ws/fhir2/R4/AllergyIntolerance?patient=123abc', openmrsFetch, {
-      refreshInterval: 10000,
-    });
+    expect(mockUseFhirFetchAll).toHaveBeenCalledWith(
+      '/ws/fhir2/R4/AllergyIntolerance?patient=123abc',
+      expect.objectContaining({ swrInfiniteConfig: { refreshInterval: 10000 } }),
+    );
   });
 
   test('usePatientAllergies should parse allergy response', () => {
@@ -1282,11 +1281,10 @@ describe('Medication Request Resource Test', () => {
       ],
     };
 
-    // @ts-ignore
-    useSWR.mockImplementation(() => ({ data: { data: queryRequestBundle } }));
-    const { totalAllergies } = usePatientAllergies('558494fe-5850-4b34-a3bf-06550334ba4a', 10000);
+    mockUseFhirFetchAll.mockReturnValue({ data: queryRequestBundle.entry.map((entry) => entry.resource) } as any);
+    const { allergies, totalAllergies } = usePatientAllergies('558494fe-5850-4b34-a3bf-06550334ba4a', 10000);
     expect(totalAllergies).toBe(2);
-    // TODO allergy parsing doesn't seem to be working?
+    expect(allergies.map((allergy) => allergy.id)).toEqual(queryRequestBundle.entry.map((entry) => entry.resource.id));
   });
 
   test('useMedicationRequest should prepend MedicationRequest and call endpoint if uuid passed in', () => {

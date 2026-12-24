@@ -2,7 +2,7 @@ import React from 'react';
 import { useSWRConfig } from 'swr';
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@carbon/react';
 import { Trans, useTranslation } from 'react-i18next';
-import { getPatientName, showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
+import { ErrorState, getPatientName, showSnackbar, useConfig, useSession } from '@openmrs/esm-framework';
 import {
   updateMedicationRequestFulfillerStatus,
   usePrescriptionDetails,
@@ -47,7 +47,11 @@ const OnPrescriptionFilledModal: React.FC<OnPrescriptionFilledModalProps> = ({ p
   const { dispenserProviderRoles } = useConfig<PharmacyConfig>();
   const session = useSession();
   const providers = useProviders(dispenserProviderRoles);
-  const { medicationRequestBundles, isLoading: isLoadingPrescriptionDetails } = usePrescriptionDetails(encounterUuid);
+  const {
+    medicationRequestBundles,
+    error,
+    isLoading: isLoadingPrescriptionDetails,
+  } = usePrescriptionDetails(encounterUuid);
   const { t } = useTranslation();
   const { mutate } = useSWRConfig();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -119,6 +123,7 @@ const OnPrescriptionFilledModal: React.FC<OnPrescriptionFilledModalProps> = ({ p
             Orders with no refills will be marked as completed.
           </Trans>
         </p>
+        {error && <ErrorState error={error} headerTitle={t('error', 'Error')} />}
         {medicationRequestBundles.map((bundle) => (
           <MedicationEvent key={bundle.request.id} medicationEvent={bundle.request} />
         ))}
@@ -128,7 +133,7 @@ const OnPrescriptionFilledModal: React.FC<OnPrescriptionFilledModalProps> = ({ p
           {t('createOrderWithoutDispensing', 'Create order without dispensing')}
         </Button>
         <Button
-          disabled={isSubmitting || isLoadingPrescriptionDetails}
+          disabled={isSubmitting || isLoadingPrescriptionDetails || medicationRequestBundles.length === 0}
           onClick={() => {
             onConfirm();
           }}>
