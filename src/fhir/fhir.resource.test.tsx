@@ -2,13 +2,14 @@ import React, { type PropsWithChildren } from 'react';
 import { SWRConfig, useSWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { useFhirFetchAll } from '@openmrs/esm-framework';
+import { openmrsFetch } from '@openmrs/esm-framework';
 import { usePatientAllergies, usePrescriptionDetails } from '../medication-request/medication-request.resource';
 import { useMedicationFormulations } from '../medication/medication.resource';
 import { revalidate } from '../utils';
+import { useAllFhirResources } from './fhir.resource';
 
-// These tests run the framework's real useFhirFetchAll (its mock wraps it) against a server that pages like the FHIR
-// module does: 10 matches per page, the included resources of a page on top, and a link to the next page.
+// These tests run the hooks against a server that pages like the FHIR module does: 10 matches per page, the included
+// resources of a page on top, and a link to the next page.
 const defaultPageSize = 10;
 const encounter = { resourceType: 'Encounter', id: 'encounter-uuid', period: { start: '2026-12-20T08:00:00Z' } };
 
@@ -19,11 +20,13 @@ let getIncluded: (page: Array<Resource>) => Array<Resource>;
 let failFromOffset: number;
 let searchCount: number;
 
-const mockUseFhirFetchAll = vi.mocked(useFhirFetchAll);
-const realUseFhirFetchAll = mockUseFhirFetchAll.getMockImplementation();
+const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 
 function fetchPage(input: string): Promise<any> {
-  const url = new URL(input, 'http://localhost');
+  const url = new URL(input, window.location.href);
+  if (url.origin !== window.location.origin) {
+    return Promise.reject(new Error(`The browser cannot reach ${url.origin}`));
+  }
   const offset = Number(url.searchParams.get('_getpagesoffset') ?? 0);
 
   if (offset >= failFromOffset) {
@@ -34,7 +37,8 @@ function fetchPage(input: string): Promise<any> {
   const searchId = url.searchParams.get('_getpages') ?? `search-${++searchCount}`;
   const page = matches.slice(offset, offset + defaultPageSize);
   const nextOffset = offset + defaultPageSize;
-  const next = `http://localhost/openmrs/ws/fhir2/R4?_getpages=${searchId}&_getpagesoffset=${nextOffset}`;
+  // behind a proxy, the server names its own origin in the links
+  const next = `http://backend:8080/openmrs/ws/fhir2/R4?_getpages=${searchId}&_getpagesoffset=${nextOffset}`;
 
   return Promise.resolve({
     data: {
@@ -60,9 +64,7 @@ beforeEach(() => {
   getIncluded = () => [];
   failFromOffset = Infinity;
   searchCount = 0;
-  mockUseFhirFetchAll.mockImplementation((url, options) =>
-    realUseFhirFetchAll(url, { ...options, fetcher: fetchPage }),
-  );
+  mockOpenmrsFetch.mockImplementation(fetchPage);
 });
 
 describe('usePrescriptionDetails', () => {
@@ -130,6 +132,26 @@ describe('usePrescriptionDetails', () => {
     await waitFor(() => expect(result.current.details.error).toBeDefined());
     expect(result.current.details.isLoading).toBe(false);
     expect(result.current.details.medicationRequestBundles).toEqual([]);
+  });
+});
+
+describe('useAllFhirResources', () => {
+  it('sends one request for up to 10 matches', async () => {
+    matches = createResources('Medication', 10);
+    const { result } = renderHook(() => useAllFhirResources('/ws/fhir2/R4/Medication'), { wrapper });
+
+    await waitFor(() => expect(result.current.resources).toHaveLength(10));
+    expect(mockOpenmrsFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops with an error when the server returns the link of an earlier page', async () => {
+    const link = [{ relation: 'next', url: 'http://backend:8080/openmrs/ws/fhir2/R4?_getpages=1' }];
+    mockOpenmrsFetch.mockResolvedValue({ data: { resourceType: 'Bundle', link, entry: [] } } as any);
+    const { result } = renderHook(() => useAllFhirResources('/ws/fhir2/R4/Medication'), { wrapper });
+
+    await waitFor(() => expect(result.current.error).toBeDefined());
+    expect(result.current.resources).toBeUndefined();
+    expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2);
   });
 });
 

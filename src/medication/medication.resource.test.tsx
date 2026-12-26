@@ -1,12 +1,10 @@
 import { useMedicationCodeableConcept, useMedicationFormulations } from './medication.resource';
 import { vi, describe, expect, test } from 'vitest';
 import useSWR from 'swr';
-import { openmrsFetch, useFhirFetchAll } from '@openmrs/esm-framework';
+import { openmrsFetch } from '@openmrs/esm-framework';
 
 vi.mocked(openmrsFetch);
 vi.mock('swr');
-
-const mockUseFhirFetchAll = vi.mocked(useFhirFetchAll);
 
 describe('Medication Resource Tests', () => {
   test('useMedicationCodeableConcept should call useSWR with null reference if existing codeable concept uuid passed in', () => {
@@ -27,10 +25,11 @@ describe('Medication Resource Tests', () => {
     expect(result.medicationCodeableConceptUuid).toBe('def678');
   });
 
-  test('useMedicationFormulations should not search if no concept uuid provided', () => {
-    mockUseFhirFetchAll.mockReturnValue({ data: undefined } as any);
+  test('useMedicationFormulations should call useSWR with null reference if no concept uuid provided', () => {
+    // @ts-ignore
+    useSWR.mockImplementation(() => ({ data: undefined }));
     const result = useMedicationFormulations(null);
-    expect(mockUseFhirFetchAll).toHaveBeenCalledWith(null, expect.anything());
+    expect(useSWR).toHaveBeenCalledWith(null, expect.any(Function), expect.anything());
     expect(result.medicationFormulations).toBeUndefined(); // TODO: is this really what we want? or rather null or empty
   });
 
@@ -142,9 +141,10 @@ describe('Medication Resource Tests', () => {
         },
       ],
     };
-    mockUseFhirFetchAll.mockReturnValue({ data: bundle.entry.map((entry) => entry.resource) } as any);
+    // @ts-ignore
+    useSWR.mockImplementation(() => ({ data: bundle.entry.map((entry) => entry.resource) }));
     const result = useMedicationFormulations('123abc');
-    expect(mockUseFhirFetchAll).toHaveBeenCalledWith('/ws/fhir2/R4/Medication?code=123abc', expect.anything());
+    expect(useSWR).toHaveBeenCalledWith('/ws/fhir2/R4/Medication?code=123abc', expect.any(Function), expect.anything());
     expect(result.medicationFormulations.length).toBe(2);
     expect(result.medicationFormulations[0].id).toBe('e47fa273-0c52-4f0f-b57b-34001a3e9677');
     expect(result.medicationFormulations[0].resourceType).toBe('Medication');

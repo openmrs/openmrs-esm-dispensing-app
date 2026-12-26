@@ -9,14 +9,12 @@ import {
   usePrescriptionDetails,
   usePrescriptionsTable,
 } from './medication-request.resource';
-import { openmrsFetch, parseDate, useFhirFetchAll } from '@openmrs/esm-framework';
+import { openmrsFetch, parseDate } from '@openmrs/esm-framework';
 import { MedicationRequestFulfillerStatus } from '../types';
 import { JSON_MERGE_PATH_MIME_TYPE, OPENMRS_FHIR_EXT_REQUEST_FULFILLER_STATUS } from '../constants';
 
 vi.mocked(openmrsFetch);
 vi.mock('swr');
-
-const mockUseFhirFetchAll = vi.mocked(useFhirFetchAll);
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof React>();
   return {
@@ -657,11 +655,13 @@ describe('Medication Request Resource Test', () => {
   });
 
   test('usePrescriptionsDetails should call endpoint with encounter uuid', () => {
-    mockUseFhirFetchAll.mockReturnValue({ data: [] } as any);
+    // @ts-ignore
+    useSWR.mockImplementation(() => ({ data: [] }));
     usePrescriptionDetails('123abc', 10000);
-    expect(mockUseFhirFetchAll).toHaveBeenCalledWith(
+    expect(useSWR).toHaveBeenCalledWith(
       '/ws/fhir2/R4/MedicationRequest?encounter=123abc&_revinclude=MedicationDispense:prescription&_include=MedicationRequest:encounter',
-      expect.objectContaining({ swrInfiniteConfig: { refreshInterval: 10000 } }),
+      expect.any(Function),
+      { refreshInterval: 10000 },
     );
   });
 
@@ -1049,7 +1049,8 @@ describe('Medication Request Resource Test', () => {
         },
       ],
     };
-    mockUseFhirFetchAll.mockReturnValue({ data: queryRequestBundle.entry.map((entry) => entry.resource) } as any);
+    // @ts-ignore
+    useSWR.mockImplementation(() => ({ data: queryRequestBundle.entry.map((entry) => entry.resource) }));
     const { medicationRequestBundles, prescriptionDate } = usePrescriptionDetails(
       '1aafa3c6-83c2-4485-baaa-f700056e43c9',
       10000,
@@ -1063,12 +1064,12 @@ describe('Medication Request Resource Test', () => {
   });
 
   test('usePatientAllergies should call endpoint with patient uuid', () => {
-    mockUseFhirFetchAll.mockReturnValue({ data: [] } as any);
+    // @ts-ignore
+    useSWR.mockImplementation(() => ({ data: [] }));
     usePatientAllergies('123abc', 10000);
-    expect(mockUseFhirFetchAll).toHaveBeenCalledWith(
-      '/ws/fhir2/R4/AllergyIntolerance?patient=123abc',
-      expect.objectContaining({ swrInfiniteConfig: { refreshInterval: 10000 } }),
-    );
+    expect(useSWR).toHaveBeenCalledWith('/ws/fhir2/R4/AllergyIntolerance?patient=123abc', expect.any(Function), {
+      refreshInterval: 10000,
+    });
   });
 
   test('usePatientAllergies should parse allergy response', () => {
@@ -1281,7 +1282,8 @@ describe('Medication Request Resource Test', () => {
       ],
     };
 
-    mockUseFhirFetchAll.mockReturnValue({ data: queryRequestBundle.entry.map((entry) => entry.resource) } as any);
+    // @ts-ignore
+    useSWR.mockImplementation(() => ({ data: queryRequestBundle.entry.map((entry) => entry.resource) }));
     const { allergies, totalAllergies } = usePatientAllergies('558494fe-5850-4b34-a3bf-06550334ba4a', 10000);
     expect(totalAllergies).toBe(2);
     expect(allergies.map((allergy) => allergy.id)).toEqual(queryRequestBundle.entry.map((entry) => entry.resource.id));
