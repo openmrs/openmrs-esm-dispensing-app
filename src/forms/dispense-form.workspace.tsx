@@ -259,6 +259,10 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
   };
 
   const updateMedicationDispense = useCallback((medicationDispenseUpdate: Partial<MedicationDispense>) => {
+    // a batch belongs to one drug, so it has to be selected again when the drug changes
+    if (medicationDispenseUpdate.medicationReference) {
+      setInventoryItem(undefined);
+    }
     setMedicationDispensePayload((prevState) => ({
       ...prevState,
       ...medicationDispenseUpdate,
@@ -368,8 +372,9 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
                 )}
                 {config.enableStockDispense && (
                   <StockDispense
+                    key={medicationDispensePayload.medicationReference?.reference}
                     inventoryItem={inventoryItem}
-                    medicationDispense={medicationDispense}
+                    medicationDispense={medicationDispensePayload}
                     updateInventoryItem={setInventoryItem}
                   />
                 )}
