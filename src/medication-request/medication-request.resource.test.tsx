@@ -656,11 +656,11 @@ describe('Medication Request Resource Test', () => {
 
   test('usePrescriptionsDetails should call endpoint with encounter uuid', () => {
     // @ts-ignore
-    useSWR.mockImplementation(() => ({ data: { data: [] } }));
+    useSWR.mockImplementation(() => ({ data: [] }));
     usePrescriptionDetails('123abc', 10000);
     expect(useSWR).toHaveBeenCalledWith(
       '/ws/fhir2/R4/MedicationRequest?encounter=123abc&_revinclude=MedicationDispense:prescription&_include=MedicationRequest:encounter',
-      openmrsFetch,
+      expect.any(Function),
       { refreshInterval: 10000 },
     );
   });
@@ -1050,7 +1050,7 @@ describe('Medication Request Resource Test', () => {
       ],
     };
     // @ts-ignore
-    useSWR.mockImplementation(() => ({ data: { data: queryRequestBundle } }));
+    useSWR.mockImplementation(() => ({ data: queryRequestBundle.entry.map((entry) => entry.resource) }));
     const { medicationRequestBundles, prescriptionDate } = usePrescriptionDetails(
       '1aafa3c6-83c2-4485-baaa-f700056e43c9',
       10000,
@@ -1065,9 +1065,9 @@ describe('Medication Request Resource Test', () => {
 
   test('usePatientAllergies should call endpoint with patient uuid', () => {
     // @ts-ignore
-    useSWR.mockImplementation(() => ({ data: { data: [] } }));
+    useSWR.mockImplementation(() => ({ data: [] }));
     usePatientAllergies('123abc', 10000);
-    expect(useSWR).toHaveBeenCalledWith('/ws/fhir2/R4/AllergyIntolerance?patient=123abc', openmrsFetch, {
+    expect(useSWR).toHaveBeenCalledWith('/ws/fhir2/R4/AllergyIntolerance?patient=123abc', expect.any(Function), {
       refreshInterval: 10000,
     });
   });
@@ -1283,10 +1283,10 @@ describe('Medication Request Resource Test', () => {
     };
 
     // @ts-ignore
-    useSWR.mockImplementation(() => ({ data: { data: queryRequestBundle } }));
-    const { totalAllergies } = usePatientAllergies('558494fe-5850-4b34-a3bf-06550334ba4a', 10000);
+    useSWR.mockImplementation(() => ({ data: queryRequestBundle.entry.map((entry) => entry.resource) }));
+    const { allergies, totalAllergies } = usePatientAllergies('558494fe-5850-4b34-a3bf-06550334ba4a', 10000);
     expect(totalAllergies).toBe(2);
-    // TODO allergy parsing doesn't seem to be working?
+    expect(allergies.map((allergy) => allergy.id)).toEqual(queryRequestBundle.entry.map((entry) => entry.resource.id));
   });
 
   test('useMedicationRequest should prepend MedicationRequest and call endpoint if uuid passed in', () => {

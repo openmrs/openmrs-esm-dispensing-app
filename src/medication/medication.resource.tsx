@@ -1,6 +1,7 @@
 import useSWR from 'swr';
-import { type Medication, type MedicationFormulationsResponse } from '../types';
+import { type Medication } from '../types';
 import { fhirBaseUrl, openmrsFetch } from '@openmrs/esm-framework';
+import { useAllFhirResources } from '../fhir/fhir.resource';
 import { getConceptCodingUuid, getMedicationsByConceptEndpoint } from '../utils';
 
 /**
@@ -30,16 +31,9 @@ export function useMedicationCodeableConcept(
  * @param medicationCodeableConcept
  */
 export function useMedicationFormulations(medicationCodeableConcept: string) {
-  const { data } = useSWR<{ data: MedicationFormulationsResponse }, Error>(
+  const { resources } = useAllFhirResources<Medication>(
     medicationCodeableConcept ? getMedicationsByConceptEndpoint(medicationCodeableConcept) : null, // note that we don't start the search until we've confirmed we have a uuid to search for
-    openmrsFetch,
   );
 
-  if (data?.data?.entry) {
-    return {
-      medicationFormulations: data.data.entry.map((e) => e.resource),
-    };
-  } else {
-    return {};
-  }
+  return { medicationFormulations: resources };
 }
