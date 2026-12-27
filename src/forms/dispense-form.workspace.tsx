@@ -369,7 +369,7 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
                 {config.enableStockDispense && (
                   <StockDispense
                     inventoryItem={inventoryItem}
-                    medicationDispense={medicationDispense}
+                    medicationDispense={medicationDispensePayload}
                     updateInventoryItem={setInventoryItem}
                   />
                 )}
