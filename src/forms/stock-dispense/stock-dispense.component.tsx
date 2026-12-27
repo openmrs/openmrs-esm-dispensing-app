@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ComboBox, InlineLoading, InlineNotification, Layer } from '@carbon/react';
 import { formatDate, useConfig } from '@openmrs/esm-framework';
@@ -12,7 +12,7 @@ type StockDispenseProps = {
   inventoryItem: InventoryItem;
 };
 
-const StockDispense: React.FC<StockDispenseProps> = ({ medicationDispense, updateInventoryItem }) => {
+const StockDispense: React.FC<StockDispenseProps> = ({ medicationDispense, updateInventoryItem, inventoryItem }) => {
   const { t } = useTranslation();
   const config = useConfig<PharmacyConfig>();
 
@@ -77,6 +77,20 @@ const StockDispense: React.FC<StockDispenseProps> = ({ medicationDispense, updat
     return false;
   }
 
+  // e.g. because the drug or the duration has changed, or because the batch was used up in the meantime
+  const isSelectedBatchUnavailable =
+    inventoryItem &&
+    !validInventoryItems.some(
+      ({ stockItemUuid, stockBatchUuid }) =>
+        stockItemUuid === inventoryItem.stockItemUuid && stockBatchUuid === inventoryItem.stockBatchUuid,
+    );
+
+  useEffect(() => {
+    if (isSelectedBatchUnavailable) {
+      updateInventoryItem(null);
+    }
+  }, [isSelectedBatchUnavailable, updateInventoryItem]);
+
   const toStockDispense = (inventoryItems) => {
     return t(
       'stockDispenseDetails',
@@ -112,6 +126,7 @@ const StockDispense: React.FC<StockDispenseProps> = ({ medicationDispense, updat
       <ComboBox
         id="stockDispense"
         items={validInventoryItems}
+        selectedItem={inventoryItem ?? null}
         onChange={({ selectedItem }) => {
           updateInventoryItem(selectedItem);
         }}
