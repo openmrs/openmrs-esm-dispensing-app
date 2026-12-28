@@ -30,7 +30,7 @@ describe('DeleteConfirmModal', () => {
     expect(defaultProps.onDelete).not.toHaveBeenCalled();
   });
 
-  it('calls onDelete when Cancel is clicked', async () => {
+  it('calls onDelete when Delete is clicked', async () => {
     const user = userEvent.setup();
     render(<DeleteConfirmModal {...defaultProps} />);
 
