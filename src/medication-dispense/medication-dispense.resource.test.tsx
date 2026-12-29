@@ -297,4 +297,23 @@ describe('Medication Dispense Resource tests', () => {
     expect(medicationDispense.dosageInstruction[0].doseAndRate[0].doseQuantity.unit).toBe('Tablet');
     expect(medicationDispense.substitution.wasSubstituted).toBe(false);
   });
+
+  test.each([
+    { prescribed: true, expected: true },
+    { prescribed: false, expected: false },
+    { prescribed: undefined, expected: false },
+  ])(
+    'should record as needed as $expected when it is $prescribed on the medication request',
+    ({ prescribed, expected }) => {
+      const medicationRequest = {
+        resourceType: 'MedicationRequest',
+        id: '456def',
+        dosageInstruction: [{ text: 'For pain', asNeededBoolean: prescribed }],
+      } as MedicationRequest;
+
+      const medicationDispense = initiateMedicationDispenseBody(medicationRequest, null, [], true);
+
+      expect(medicationDispense.dosageInstruction[0].asNeededBoolean).toBe(expected);
+    },
+  );
 });
