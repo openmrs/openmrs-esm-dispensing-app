@@ -55,7 +55,7 @@ export const configSchema = {
     restrictTotalQuantityDispensed: {
       _type: Type.Boolean,
       _description:
-        'Enable/Disable restricting dispensing quantity greater than total quantity ordered. Marks prescription as complete when total quantity dispensed. If true, allowModifyingPrescription *must* be false, as this functionality relies solely on numeric quantity and assumes no change in formulation, dosage, unit, etc',
+        'Enable/Disable restricting dispensing quantity greater than total quantity ordered. Marks prescription as complete when total quantity dispensed. Only dispenses of the same formulation (drug) and quantity unit as the prescription count toward the total; if allowModifyingPrescription is enabled and the formulation or unit is changed, that dispense is not limited and does not count toward the total, and the prescription shows a notice saying so. (Use completeOrderWithThisDispense to let the pharmacist complete such prescriptions.)',
       _default: false,
     },
   },
@@ -186,7 +186,7 @@ export interface PharmacyConfig {
       enabled: boolean;
     };
     /**
-     * @deprecated This property is deprecated and will be removed in a future release. 
+     * @deprecated This property is deprecated and will be removed in a future release.
      * Configure the button in the `prescription-actions-footer-slot` extension slot instead.
      */
     printPrescriptionsButton: {

@@ -217,4 +217,37 @@ describe('Action Buttons Component tests', () => {
 
     expect(queryByText('Dispense')).not.toBeInTheDocument();
   });
+
+  test('does not throw with restrictTotalQuantityDispensed when no quantity was ordered and dispenses use different units', () => {
+    mockedUseConfig.mockReturnValue({
+      medicationRequestExpirationPeriodInDays: 90,
+      actionButtons: { pauseButton: { enabled: true }, closeButton: { enabled: true } },
+      dispenseBehavior: { allowModifyingPrescription: true, restrictTotalQuantityDispensed: true },
+    });
+    mockedExtensionSlot.mockImplementationOnce(() => <DispenseActionButton {...prescriptionActionsState} />);
+    const dispense = (id: string, unitCode: string) =>
+      ({
+        resourceType: 'MedicationDispense',
+        id,
+        status: MedicationDispenseStatus.completed,
+        medicationReference: medicationRequest.medicationReference,
+        quantity: { value: 1, unit: unitCode, code: unitCode },
+      }) as any;
+
+    const { getByText } = render(
+      <ActionButtons
+        patientUuid={mockPatientUuid}
+        encounterUuid={mockEncounterUuid}
+        medicationRequestBundle={{
+          request: {
+            ...medicationRequest,
+            dispenseRequest: { ...medicationRequest.dispenseRequest, quantity: undefined },
+          },
+          dispenses: [dispense('dispense-1', 'tablet-uuid'), dispense('dispense-2', 'bottle-uuid')],
+        }}
+        disabled={false}
+      />,
+    );
+    expect(getByText('Dispense')).toBeInTheDocument();
+  });
 });
