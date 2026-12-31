@@ -3,7 +3,7 @@ import { vi, describe, expect, test } from 'vitest';
 import isToday from 'dayjs/plugin/isToday';
 import useSWR from 'swr';
 import { renderHook } from '@testing-library/react';
-import { openmrsFetch, type Session } from '@openmrs/esm-framework';
+import { openmrsFetch, useOpenmrsFetchAll, type Session } from '@openmrs/esm-framework';
 import {
   deleteMedicationDispense,
   initiateMedicationDispenseBody,
@@ -107,42 +107,35 @@ describe('Medication Dispense Resource tests', () => {
 
   test('useProviders returns an empty list until provider results load', () => {
     const providers: Array<Provider> = [{ uuid: 'provider-a', person: { display: 'Ada' } }];
-    const mockUseSWR = vi.mocked(useSWR);
-    mockUseSWR.mockReturnValueOnce({
+    const mockUseOpenmrsFetchAll = vi.mocked(useOpenmrsFetchAll);
+    mockUseOpenmrsFetchAll.mockReturnValueOnce({
       data: undefined,
-      error: undefined,
       isLoading: true,
-      isValidating: true,
-      mutate: vi.fn(),
-    });
+    } as ReturnType<typeof useOpenmrsFetchAll>);
 
     const { result, rerender } = renderHook(() => useProviders(['Pharmacist']));
 
     expect(result.current).toEqual([]);
 
-    mockUseSWR.mockReturnValueOnce({
-      data: { data: { results: providers } },
-      error: undefined,
+    mockUseOpenmrsFetchAll.mockReturnValueOnce({
+      data: providers,
       isLoading: false,
-      isValidating: false,
-      mutate: vi.fn(),
-    });
+    } as ReturnType<typeof useOpenmrsFetchAll>);
     rerender();
 
     expect(result.current).toEqual(providers);
   });
 
-  test('useProviders sorts a copy of the SWR results and keeps that copy stable', () => {
+  test('useProviders sorts a copy of the fetched results and keeps that copy stable', () => {
     const results: Array<Provider> = [
       { uuid: 'provider-z', person: { display: 'Zane' } },
       { uuid: 'provider-a', person: { display: 'Ada' } },
       { uuid: 'provider-m', person: { display: 'Maya' } },
     ];
     const cachedOrder = results.map((provider) => provider.uuid);
-    const swrResponse = { data: { data: { results } } };
+    const response = { data: results } as ReturnType<typeof useOpenmrsFetchAll>;
 
-    // @ts-ignore
-    useSWR.mockImplementation(() => swrResponse);
+    vi.mocked(useOpenmrsFetchAll).mockReturnValue(response);
 
     const { result, rerender } = renderHook(() => useProviders(['Pharmacist']));
 

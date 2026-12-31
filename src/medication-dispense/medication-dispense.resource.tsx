@@ -1,14 +1,13 @@
 import { useMemo } from 'react';
 import dayjs from 'dayjs';
 import useSWR from 'swr';
-import { fhirBaseUrl, restBaseUrl, openmrsFetch, type Session } from '@openmrs/esm-framework';
+import { fhirBaseUrl, restBaseUrl, openmrsFetch, useOpenmrsFetchAll, type Session } from '@openmrs/esm-framework';
 import {
   type MedicationDispense,
   type MedicationDispenseStatus,
   type MedicationRequest,
   type OrderConfig,
   type Provider,
-  type ProviderRequestResponse,
   type ValueSet,
 } from '../types';
 
@@ -60,16 +59,12 @@ export function useOrderConfig() {
 
 export function useProviders(providerRoles: Array<string>) {
   const rep = 'custom:(uuid,person:(display)';
-  const { data } = useSWR<{ data: ProviderRequestResponse }, Error>(
+  const { data } = useOpenmrsFetchAll<Provider>(
     providerRoles && providerRoles.length > 0
       ? `${restBaseUrl}/provider?providerRoles=${providerRoles.join(',')}&v=${rep})`
       : `${restBaseUrl}/provider?v=${rep})`,
-    openmrsFetch,
   );
-  return useMemo(
-    () => [...(data?.data?.results ?? [])].sort((a, b) => a.person?.display.localeCompare(b.person?.display)),
-    [data],
-  );
+  return useMemo(() => [...(data ?? [])].sort((a, b) => a.person?.display.localeCompare(b.person?.display)), [data]);
 }
 
 export function useReasonForPauseValueSet(uuid: string) {

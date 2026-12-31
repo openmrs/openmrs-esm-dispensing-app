@@ -3,7 +3,7 @@
 import React from 'react';
 import { vi, describe, expect, test, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
-import { useConfig, ExtensionSlot } from '@openmrs/esm-framework';
+import { useConfig, useOpenmrsFetchAll, ExtensionSlot } from '@openmrs/esm-framework';
 import { computeMedicationRequestStatus, getMostRecentMedicationDispenseStatus } from '../utils';
 import { MedicationDispenseStatus, type MedicationRequest, MedicationRequestStatus } from '../types';
 import ActionButtons from './action-buttons.component';
@@ -12,6 +12,7 @@ import DispenseActionButton from './prescription-actions/dispense-action-button.
 import PauseActionButton from './prescription-actions/pause-action-button.component';
 
 const mockedUseConfig = vi.mocked(useConfig);
+const mockedUseOpenmrsFetchAll = vi.mocked(useOpenmrsFetchAll);
 const mockedExtensionSlot = vi.mocked(ExtensionSlot);
 const mockPatientUuid = '558494fe-5850-4b34-a3bf-06550334ba4a';
 const mockEncounterUuid = '7aee7123-9e50-4f72-a636-895d77a63e98';
@@ -132,6 +133,7 @@ const prescriptionActionsState = {
 
 describe('Action Buttons Component tests', () => {
   beforeEach(() => {
+    mockedUseOpenmrsFetchAll.mockReturnValue({ data: [] } as ReturnType<typeof useOpenmrsFetchAll>);
     mockedUseConfig.mockReturnValue({
       medicationRequestExpirationPeriodInDays: 90,
       actionButtons: {
