@@ -68,6 +68,19 @@ const PrescriptionsPrintout: React.FC<PrescriptionsPrintoutProps> = ({ excludedP
             const dosageInstruction: DosageInstruction = getDosageInstruction(medicationEvent.dosageInstruction);
             const quantity: Quantity = getQuantity(medicationEvent);
             const numberOfRefillsAllowed: number = getRefillsAllowed(medicationEvent);
+            const { duration, durationUnit } = dosageInstruction?.timing?.repeat ?? {};
+            // a free text dosage has no coded dose, route or frequency, so only print the parts that are there
+            const dose = dosageInstruction?.doseAndRate
+              ?.filter(({ doseQuantity }) => doseQuantity?.value != null)
+              .map(({ doseQuantity }) => `${doseQuantity.value} ${doseQuantity.unit ?? ''}`.trim())
+              .join(' ');
+            const route = dosageInstruction?.route?.text;
+            const frequency = dosageInstruction?.timing?.code?.text;
+            const dosageParts = [
+              dose,
+              route,
+              [frequency, duration && durationText(duration, durationUnit)].filter(Boolean).join(' '),
+            ].filter(Boolean);
 
             return (
               <div key={request.request.id}>
@@ -81,24 +94,15 @@ const PrescriptionsPrintout: React.FC<PrescriptionsPrintoutProps> = ({ excludedP
                       </p>
                       <br />
                       <p>
-                        <span className={styles.faintText}>{t('dose', 'Dose')}</span>
-                        {': '}
-                        <span className={styles.prescriptionInfo}>
-                          {dosageInstruction?.doseAndRate?.map((doseAndRate, index) => {
-                            return (
-                              <span className={styles.prescriptionInfo} key={`dose-${request.request.id}-${index}`}>
-                                {doseAndRate?.doseQuantity?.value} {doseAndRate?.doseQuantity?.unit}
-                              </span>
-                            );
-                          })}
-                        </span>{' '}
-                        &mdash;{' '}
-                        <span className={styles.prescriptionInfo}>
-                          {dosageInstruction?.route?.text} &mdash; {dosageInstruction?.timing?.code?.text}
-                          {dosageInstruction?.timing?.repeat?.duration
-                            ? ` ${durationText(dosageInstruction.timing.repeat.duration, dosageInstruction.timing.repeat.durationUnit)}`
-                            : ''}
-                        </span>
+                        {(dose || route || frequency) && (
+                          <>
+                            <span className={styles.faintText}>{t('dose', 'Dose')}</span>
+                            {': '}
+                          </>
+                        )}
+                        {dosageParts.length > 0 && (
+                          <span className={styles.prescriptionInfo}>{dosageParts.join(' — ')}</span>
+                        )}
                         {quantity && (
                           <div>
                             <span className={styles.faintText}>{t('quantity', 'Quantity')}</span>
