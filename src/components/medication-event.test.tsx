@@ -155,6 +155,39 @@ describe('MedicationEvent', () => {
     expect(screen.getByText('Take as directed by physician')).toBeInTheDocument();
   });
 
+  it('shows that a structured dosage is taken as needed', () => {
+    render(
+      <MedicationEvent
+        medicationEvent={{
+          ...baseMedicationRequest,
+          dosageInstruction: [{ ...baseMedicationRequest.dosageInstruction[0], asNeededBoolean: true }],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Take as needed')).toBeInTheDocument();
+  });
+
+  it('shows that a free text dosage is taken as needed', () => {
+    render(
+      <MedicationEvent
+        medicationEvent={{
+          ...baseMedicationRequest,
+          dosageInstruction: [{ text: 'One tablet for pain', asNeededBoolean: true } as any],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('One tablet for pain')).toBeInTheDocument();
+    expect(screen.getByText('Take as needed')).toBeInTheDocument();
+  });
+
+  it('does not show "Take as needed" for a scheduled dosage', () => {
+    render(<MedicationEvent medicationEvent={baseMedicationRequest} />);
+
+    expect(screen.queryByText('Take as needed')).not.toBeInTheDocument();
+  });
+
   it('does not render route dash separator when route is missing', () => {
     const noRouteMedicationRequest: MedicationRequest = {
       ...baseMedicationRequest,

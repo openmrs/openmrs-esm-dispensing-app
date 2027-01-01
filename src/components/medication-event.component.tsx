@@ -87,6 +87,9 @@ const MedicationEvent: React.FC<{
             <span className={styles.refills}>{refillsAllowed}</span>
           </p>
         )}
+        {dosageInstruction?.asNeededBoolean && (
+          <p className={styles.bodyLong01}>{t('takeAsNeeded', 'Take as needed')}</p>
+        )}
         {dosageInstruction?.text && <p className={styles.bodyLong01}>{dosageInstruction.text}</p>}
         {dosageInstruction?.additionalInstruction?.length > 0 && (
           <p className={styles.bodyLong01}>{dosageInstruction?.additionalInstruction[0].text}</p>
