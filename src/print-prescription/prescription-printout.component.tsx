@@ -70,15 +70,16 @@ const PrescriptionsPrintout: React.FC<PrescriptionsPrintoutProps> = ({ excludedP
             const numberOfRefillsAllowed: number = getRefillsAllowed(medicationEvent);
             const { duration, durationUnit } = dosageInstruction?.timing?.repeat ?? {};
             // a free text dosage has no coded dose, route or frequency, so only print the parts that are there
+            const dose = dosageInstruction?.doseAndRate
+              ?.filter(({ doseQuantity }) => doseQuantity?.value != null)
+              .map(({ doseQuantity }) => `${doseQuantity.value} ${doseQuantity.unit ?? ''}`.trim())
+              .join(' ');
+            const route = dosageInstruction?.route?.text;
+            const frequency = dosageInstruction?.timing?.code?.text;
             const dosageParts = [
-              dosageInstruction?.doseAndRate
-                ?.filter(({ doseQuantity }) => doseQuantity?.value != null)
-                .map(({ doseQuantity }) => `${doseQuantity.value} ${doseQuantity.unit ?? ''}`.trim())
-                .join(' '),
-              dosageInstruction?.route?.text,
-              [dosageInstruction?.timing?.code?.text, duration && durationText(duration, durationUnit)]
-                .filter(Boolean)
-                .join(' '),
+              dose,
+              route,
+              [frequency, duration && durationText(duration, durationUnit)].filter(Boolean).join(' '),
             ].filter(Boolean);
 
             return (
@@ -93,12 +94,14 @@ const PrescriptionsPrintout: React.FC<PrescriptionsPrintoutProps> = ({ excludedP
                       </p>
                       <br />
                       <p>
-                        {dosageParts.length > 0 && (
+                        {(dose || route || frequency) && (
                           <>
                             <span className={styles.faintText}>{t('dose', 'Dose')}</span>
                             {': '}
-                            <span className={styles.prescriptionInfo}>{dosageParts.join(' — ')}</span>
                           </>
+                        )}
+                        {dosageParts.length > 0 && (
+                          <span className={styles.prescriptionInfo}>{dosageParts.join(' — ')}</span>
                         )}
                         {quantity && (
                           <div>

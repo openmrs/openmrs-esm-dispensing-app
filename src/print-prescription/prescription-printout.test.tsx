@@ -65,7 +65,8 @@ describe('PrescriptionsPrintout', () => {
       timing: { code: undefined, repeat: { duration: 5, durationUnit: 'd' } },
     });
 
-    expect(container).toHaveTextContent('Dose: for 5 days');
+    expect(container).toHaveTextContent('for 5 days');
+    expect(container).not.toHaveTextContent('Dose');
     expect(container).not.toHaveTextContent('—');
   });
 
