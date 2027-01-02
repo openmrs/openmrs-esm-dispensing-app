@@ -1,4 +1,5 @@
 import React from 'react';
+import dayjs from 'dayjs';
 import { vi, describe, expect, test, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -408,6 +409,56 @@ describe('DispenseForm - Complete Order Checkbox Auto-Default', () => {
 
     expect(mockShowModal).not.toHaveBeenCalled();
     expect(mockSaveMedicationDispense).toHaveBeenCalled();
+  });
+
+  test('should show duplicate warning for retrospective dispense on the same day as an existing dispense', async () => {
+    const user = userEvent.setup();
+
+    // the date picker sets the time of a date in the past to midnight
+    const medicationDispense = {
+      ...createMockMedicationDispense(),
+      whenHandedOver: dayjs('2026-03-12').startOf('day').toISOString(),
+    };
+    const existingDispense = {
+      ...createMockMedicationDispense(),
+      id: 'existing-dispense-id',
+      whenHandedOver: dayjs('2026-03-12').hour(10).toISOString(),
+    };
+
+    mockUseConfig.mockReturnValue({
+      dispenseBehavior: {
+        allowModifyingPrescription: false,
+        restrictTotalQuantityDispensed: false,
+      },
+      completeOrderWithThisDispense: true,
+      enableStockDispense: false,
+      enableDuplicateDispenseCheck: true,
+      duplicateCheckWindowDays: 7,
+    });
+
+    render(
+      <DispenseForm
+        {...mockWorkspaceProps}
+        workspaceProps={{
+          medicationDispense,
+          medicationRequestBundle: { ...createMockMedicationRequestBundle(0), dispenses: [existingDispense] },
+          mode: 'enter',
+          patientUuid: 'patient-uuid',
+          encounterUuid: 'encounter-uuid',
+          quantityRemaining: 30,
+          quantityDispensed: 0,
+        }}
+        closeWorkspace={mockCloseWorkspace}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /dispense prescription/i }));
+
+    expect(mockShowModal).toHaveBeenCalledWith(
+      'duplicate-dispense-modal',
+      expect.objectContaining({ previousDispense: existingDispense }),
+    );
+    expect(mockSaveMedicationDispense).not.toHaveBeenCalled();
   });
 });
 
