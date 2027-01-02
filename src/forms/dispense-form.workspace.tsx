@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { useTranslation } from 'react-i18next';
+import dayjs from 'dayjs';
 import { Button, Checkbox, Form, FormLabel, InlineLoading } from '@carbon/react';
 import {
   ExtensionSlot,
@@ -107,7 +108,10 @@ const DispenseForm: React.FC<Workspace2DefinitionProps<DispenseFormProps, {}, {}
         }
 
         // Duplicate checks are relative to the dispense date being submitted, not "now".
-        return dispenseTime <= currentDispenseTime && currentDispenseTime - dispenseTime <= windowMs;
+        // Compare days, since the time of a dispense entered for a day in the past is midnight.
+        return (
+          !dayjs(dispenseTime).isAfter(currentDispenseTime, 'day') && currentDispenseTime - dispenseTime <= windowMs
+        );
       })
       .sort((a, b) => {
         return getTime(getDispenseDate(b)) - getTime(getDispenseDate(a));
